@@ -37,6 +37,6 @@ Aquesta aplicació està optimitzada per ser desplegada a **Streamlit Cloud**.
 ## 🔒 Privacitat
 L'app no demana cap nom. Cada mòbil o tauleta té un número a l'atzar (guardat al navegador, `am_dispositiu`) i al servidor només hi van aquest número, els punts i els dies jugats.
 
-A l'**anglès**, les lliçons fetes, les estrelles i els dies seguits es queden només en aquell mòbil o tauleta (al navegador, `am_angles`); a l'app només li arriba quantes respostes s'han encertat. La veu en anglès és la del mateix mòbil.
+A l'**anglès**, les lliçons i els contes fets, les estrelles i els dies seguits es queden només en aquell mòbil o tauleta (al navegador, `am_angles`); a l'app només li arriba quantes respostes s'han encertat. La veu en anglès és la del mateix mòbil.
 
 Al **concurs en grup** (pantalla gran) s'hi entra escanejant un QR, sense escriure res: a cadascú li toca un animal i un color a l'atzar. La partida viu només a la memòria de l'app i no es desa enlloc (ni punts ni classificació); una sala sense moviment desapareix sola al cap de 3 hores. El QR es genera a la mateixa app, sense serveis de tercers, i l'app no envia estadístiques d'ús a Streamlit.
