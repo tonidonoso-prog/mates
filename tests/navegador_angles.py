@@ -195,13 +195,19 @@ with sync_playwright() as p:
         print(tag, "colours gramàtica:", v)
         assert v.get("buit", 0) >= 4 and v.get("lletres", 0) >= 2, v
         f.locator("button[data-fa='ang_cami']").click(); time.sleep(0.8)
+        # Repàs de Colours (barreja de tot, amb paraules de temes d'abans)
+        f.locator("button[data-arg='1:4']").click(force=True); time.sleep(0.6)
+        v = juga(f, W, F)
+        print(tag, "colours repàs:", v)
+        assert v.get("buit", 0) >= 2 and v.get("frase", 0) >= 2 and v.get("parelles", 0) == 1, v
+        f.locator("button[data-fa='ang_cami']").click(); time.sleep(0.8)
         # tornar a entrar: el progrés és d'aquest dispositiu
         pg.goto(URL); el = pg.wait_for_selector(IFR, timeout=120000); time.sleep(5); f = el.content_frame()
         f.locator("button[data-arg='Angles']").click(); f.locator(".cami").wait_for(timeout=15000); time.sleep(0.8)
         fets = f.locator(".node.fet").count()
         xips = f.locator(".barra .xip").all_inner_texts()
         print(tag, "en tornar:", fets, "fetes |", xips)
-        assert fets == 5 and xips[0] == "🔥 1"
+        assert fets == 6 and xips[0] == "🔥 1"
         # sense camps per escriure (cap nom) i sense errors
         assert f.locator("input, textarea").count() == 0
         f.locator("button[data-fa='ang_inici']").click(); time.sleep(1.5)
