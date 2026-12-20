@@ -381,3 +381,16 @@ img { user-select: none; -webkit-user-drag: none; }
 .pregunta-en { font-family: var(--titol); font-size: clamp(1.7rem, 7.5vw, 2.3rem); line-height: 1.2; color: var(--tinta); }
 .progres.conte i { background: var(--raim); }
 @media (prefers-reduced-motion: reduce) { .figura { animation: none; } }
+/* Mòbils petits (verificador, 20 des 2026): a 320 px la 3a opció amb dibuix sortia per la dreta,
+   i amb pantalles baixes (iPhone SE amb la barra del Safari) el «Continua» de la pàgina quedava a sota de tot. */
+.ops-ang.dibuixos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.op-ang .dibuix-op { font-size: clamp(2.3rem, 13vw, 3.4rem); }
+.op-ang { min-width: 0; padding: 14px 8px; overflow-wrap: anywhere; }
+.pregunta-en, .text-conte { overflow-wrap: anywhere; max-width: 100%; }
+@media (max-height: 640px) {
+  .escena { min-height: 120px; padding: 14px 10px 12px; }
+  .figura { font-size: clamp(2.6rem, 13vw, 3.8rem); }
+  .escena.molts .figura { font-size: clamp(2rem, 10vw, 3rem); }
+  .pagina-conte { gap: 8px; padding-bottom: 12px; }
+  .text-conte { font-size: clamp(1.4rem, 6.4vw, 1.9rem); }
+}
