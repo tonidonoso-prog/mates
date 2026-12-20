@@ -55,7 +55,7 @@
     if (A.partida && pendent && A.partida.id === pendent) {
       pendent = null;
       comencaPartida(A.partida);
-    } else if (["partida", "carregant", "mates", "informe", "recta"].indexOf(vista) < 0) {
+    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "llico", "angles_fi"].indexOf(vista) < 0) {
       pinta();
     }
     mostraAvisos();
@@ -113,6 +113,7 @@
     const b = e.target.closest("button[data-fa]"); if (!b) return;
     so("toc");
     const fa = b.dataset.fa, arg = b.dataset.arg;
+    if (fa.indexOf("ang_") === 0 && fa !== "ang_inici" && fa !== "ang_cami") { accio(fa, arg); return; }   // la veu a iOS només surt dins del toc
     setTimeout(() => accio(fa, arg), b.classList.contains("resposta") ? 0 : 170);
   });
 
@@ -122,6 +123,7 @@
       if (arg === "Concurs") { demana("obre", { bloc: arg }); vista = "categories"; pinta(); }
       else if (JOCS[arg]) { demana("obre", { bloc: arg }); comencaExercicis(arg); }
       else if (arg === "Recta") { demana("obre", { bloc: arg }); comencaRecta(RT ? RT.op : "suma"); }
+      else if (arg === "Angles") { demana("obre", { bloc: arg }); obreAngles(); }
       else demana("bloc", { bloc: arg });
     } else if (fa === "nivell") {
       A.nivell = arg; demana("nivell", { nivell: arg });
@@ -144,6 +146,16 @@
     else if (fa === "sortir") { atura(); vista = cat ? "temes" : "categories"; pinta(); }
     else if (fa === "antic") demana("antic");
     else if (fa === "grup") demana("bloc", { bloc: "Concurs" });
+    else if (fa === "ang_inici") { vista = "inici"; pinta(); }
+    else if (fa === "ang_cami" || fa === "ang_surt") { if (window.speechSynthesis) speechSynthesis.cancel(); L = null; vista = "angles"; pintaAngles(false); }
+    else if (fa === "ang_llico") { const [u, l] = arg.split(":").map(Number); if (UNITATS[u] && oberta(u, l)) comencaLlico(u, l); }
+    else if (fa === "ang_continua") { if (L) seguentAng(); }
+    else if (fa === "ang_op") respostaAng(+arg);
+    else if (fa === "ang_par") parellaAng(arg);
+    else if (fa === "ang_fitxa" || fa === "ang_treu") fitxaAng(fa, +arg);
+    else if (fa === "ang_comprova") comprovaFrase();
+    else if (fa === "ang_lletra" || fa === "ang_casella") lletraAng(fa, +arg);
+    else if (fa === "ang_escolta" || fa === "ang_lent") { if (L && L.actual) parlaEn(textAltaveu(), fa === "ang_lent"); }
   }
 
   function demanaPartida(tema) {
@@ -627,6 +639,337 @@
       document.body.appendChild(c);
       setTimeout(() => c.remove(), 2400);
     }
+  }
+
+  // ---------------------------------------------------------------- ANGLÈS (20 des 2026)
+  // Camí de lliçons per unitats (contingut a angles_dades.js). Tot passa aquí; el progrés queda NOMÉS en aquest
+  // dispositiu (localStorage), sense noms. A Python només li diem que s'ha obert i quantes n'ha encertat.
+  const UNITATS = (window.ANGLES || []).map((u, ui) => Object.assign({}, u, {
+    w: u.w.map((x) => ({ en: x[0], ca: x[1], e: x[2], p: !!x[3], u: ui })) }));
+  const TOTES = [].concat(...UNITATS.map((u) => u.w));
+  const CLAU_ANG = "am_angles";
+  let AG = null;           // {fet: {"u:l": estrelles}, dies: ["2026-12-20", ...]}
+  let L = null;            // lliçó en curs
+
+  const barreja = (v) => { v = v.slice(); for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; } return v; };
+  const dia = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  function agCarrega() {
+    if (AG) return AG;
+    try { AG = JSON.parse(localStorage.getItem(CLAU_ANG) || "null"); } catch (e) { AG = null; }
+    if (!AG || typeof AG !== "object") AG = {};
+    AG.fet = AG.fet && typeof AG.fet === "object" ? AG.fet : {};
+    AG.dies = Array.isArray(AG.dies) ? AG.dies.slice(-60) : [];
+    return AG;
+  }
+  function agDesa() { try { localStorage.setItem(CLAU_ANG, JSON.stringify(AG)); } catch (e) { /* mode privat: no es desa */ } }
+  function ratxaDies() {
+    const s = new Set(agCarrega().dies), d = new Date();
+    if (!s.has(dia(d))) d.setDate(d.getDate() - 1);
+    let n = 0; while (s.has(dia(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  const estrellesTotals = () => Object.values(agCarrega().fet).reduce((a, b) => a + (+b || 0), 0);
+
+  function llicons(u) {
+    const n = u.w.length, k = Math.max(1, Math.round(n / 4.5)), mida = Math.ceil(n / k), ls = [];
+    for (let i = 0; i < k; i++) ls.push({ tipus: "noves", w: u.w.slice(i * mida, (i + 1) * mida) });
+    ls.push({ tipus: "frases" }, { tipus: "gramatica" }, { tipus: "repas" });
+    return ls;
+  }
+  const oberta = (ui, li) => li === 0 || !!agCarrega().fet[ui + ":" + (li - 1)];
+
+  let veuEn = null;
+  function parlaEn(text, lent) {
+    const s = window.speechSynthesis; if (!s) return;
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = "en-GB"; u.rate = lent ? .55 : .85;
+    if (!veuEn) { const vs = s.getVoices(); veuEn = vs.find((x) => /^en[-_]GB/i.test(x.lang)) || vs.find((x) => /^en/i.test(x.lang)) || null; }
+    if (veuEn) u.voice = veuEn;
+    s.speak(u);
+  }
+
+  // ---- el camí
+  function obreAngles() { vista = "angles"; pintaAngles(true); }
+  function pintaAngles(busca) {
+    agCarrega();
+    const OFS = [0, 52, 72, 52, 0, -52, -72, -52];
+    let primeraPendent = null;
+    const unitats = UNITATS.map((u, ui) => {
+      const ls = llicons(u), fets = ls.filter((_, li) => AG.fet[ui + ":" + li]).length;
+      const nodes = ls.map((l, li) => {
+        const est = AG.fet[ui + ":" + li], obe = oberta(ui, li), actual = obe && !est;
+        if (actual && fets > 0 && primeraPendent === null) primeraPendent = ui;
+        const icona = { repas: "🏆", frases: "💬", gramatica: "✏️" }[l.tipus] || "⭐";
+        const nom = { repas: "Repàs", frases: "Frases", gramatica: "Gramàtica" }[l.tipus] || "Paraules " + (li + 1);
+        return `<div class="node-lloc" style="--x:${OFS[li % OFS.length]}px">
+          ${actual ? `<span class="comenca">Comença!</span>` : ""}
+          <button class="node${est ? " fet" : ""}${actual ? " actual" : ""}" data-fa="ang_llico" data-arg="${ui}:${li}"
+            ${obe ? "" : "disabled"} aria-label="${esc(nom)}${est ? ", fet" : obe ? "" : ", tancat"}">${obe ? icona : "🔒"}</button>
+          <span class="node-nom">${esc(nom)}${est ? `<b class="estrelles">${"★".repeat(est)}${"☆".repeat(3 - est)}</b>` : ""}</span></div>`;
+      }).join("");
+      return `<section class="unitat" id="u${ui}" style="--c:${u.c}">
+        <div class="unitat-cap"><span class="unitat-e">${u.e}</span><span class="unitat-t"><b>${esc(u.en)}</b>${esc(u.ca)}</span>
+          <span class="unitat-n">${fets}/${ls.length}</span></div>
+        <div class="nodes">${nodes}</div></section>`;
+    }).join("");
+    $app.innerHTML = `
+      <nav class="navegacio">${botoInici("ang_inici")}</nav>
+      <div class="barra"><img class="mini" src="${img("angles")}" alt=""><h1>Anglès</h1>
+        <span class="xips"><span class="xip" title="Dies seguits">🔥 ${ratxaDies()}</span><span class="xip" title="Estrelles">⭐ ${estrellesTotals()}</span></span></div>
+      <p class="ajuda">Tria un tema i toca la bombolla. Escolta, toca i aprèn!</p>
+      <div class="cami">${unitats}</div>`;
+    adalt(); alcada();
+    if (busca && primeraPendent !== null) {
+      const el = document.getElementById("u" + primeraPendent);
+      if (el) el.scrollIntoView({ block: "start" });
+    }
+  }
+
+  // ---- la lliçó
+  function opcions(w, pool, n, ambDibuix, camp) {
+    const val = (x) => x.en !== w.en && x[camp] !== w[camp] && (!ambDibuix || (x.p && x.e !== w.e));
+    let alt = barreja(pool.filter(val));
+    if (alt.length < n - 1) alt = alt.concat(barreja(TOTES.filter((x) => val(x) && alt.indexOf(x) < 0)));
+    const vist = new Set([w[camp]]), tria = [];
+    for (const x of alt) { if (tria.length >= n - 1) break; if (!vist.has(x[camp])) { vist.add(x[camp]); tria.push(x); } }
+    return barreja(tria.concat([w]));
+  }
+  function exercici(w, pool, tipus) {
+    const pics = pool.filter((x) => x.p).length + (w.p ? 0 : 1);
+    const poss = tipus ? [tipus] : (w.p ? (pics >= 3 ? ["escolta", "dibuix", "cat_en", "en_cat"] : ["dibuix", "cat_en", "en_cat"]) : ["cat_en", "en_cat", "en_cat"]);
+    const t = poss[Math.floor(Math.random() * poss.length)];
+    if (t === "escolta") return { t, w, ops: opcions(w, pool, 3, true, "en") };
+    if (t === "dibuix") return { t, w, ops: opcions(w, pool, 3, true, "en") };   // distractors amb dibuix propi: cap altra resposta bona (☀️ i "hot")
+    if (t === "cat_en") return { t, w, ops: opcions(w, pool, 3, false, "en") };
+    return { t: "en_cat", w, ops: opcions(w, pool, 3, false, "ca") };
+  }
+  function parelles(ws) {
+    ws = barreja(ws).slice(0, 4);
+    const ambDibuix = ws.every((x) => x.p);
+    return { t: "parelles", ws, dreta: barreja(ws.map((x, i) => i)), ambDibuix, fets: [], sel: {} };
+  }
+  // "Completa la frase" i "lletres a sota", com als llibres de l'escola (20 des 2026, el Toni)
+  function buit(g) { return { t: "buit", g, ops: barreja([g[1]].concat(g[2])) }; }
+  const potLletres = (w) => /^[a-z]+$/.test(w.en) && w.en.length >= 3 && w.en.length <= 8;
+  function lletres(w) {
+    const n = w.en.length, posicions = [...Array(n).keys()];
+    const donar = n <= 4 ? 0 : n <= 6 ? 2 : 4;                      // les paraules llargues ja porten unes quantes lletres
+    const donades = donar ? [0].concat(barreja(posicions.slice(1)).slice(0, donar - 1)) : [];
+    const falten = posicions.filter((i) => donades.indexOf(i) < 0);
+    // relleno només amb consonants: amb vocals "mum" podia acabar en "mom" (l'americà), bo però donat per dolent
+    const extra = barreja("bdfghklmnprstw".split("").filter((c) => w.en.indexOf(c) < 0)).slice(0, 2);
+    return { t: "lletres", w, donades, falten, banc: barreja(falten.map((i) => w.en[i]).concat(extra)), posades: falten.map(() => null) };
+  }
+  function fitxes(en) { return en.replace(/[.,!?]/g, "").split(/\s+/).filter(Boolean); }
+  function frase(f, pool) {
+    const bones = fitxes(f[0]), baixes = new Set(bones.map((x) => x.toLowerCase()));
+    const extra = barreja(pool.concat(TOTES).filter((x) => /^[a-z]+$/.test(x.en) && !baixes.has(x.en)))
+      .map((x) => x.en).filter((x, i, v) => v.indexOf(x) === i).slice(0, 2);
+    return { t: "frase", f, bones, banc: barreja(bones.concat(extra)), posades: [] };
+  }
+  function comencaLlico(ui, li) {
+    const u = UNITATS[ui], l = llicons(u)[li], pool = u.w, cua = [];
+    if (l.tipus === "noves") {
+      l.w.forEach((w) => { cua.push({ t: "nova", w }); cua.push(exercici(w, pool)); });
+      barreja(l.w).forEach((w) => cua.push(exercici(w, pool)));
+      barreja(l.w.filter(potLletres)).slice(0, 2).forEach((w) => cua.push(lletres(w)));
+      const conegudes = u.w.slice(0, u.w.indexOf(l.w[l.w.length - 1]) + 1);
+      if (conegudes.length >= 3) cua.push(parelles(conegudes.filter((x) => l.w.indexOf(x) >= 0).concat(barreja(conegudes.filter((x) => l.w.indexOf(x) < 0))).slice(0, 4)));
+    } else if (l.tipus === "frases") {
+      const ws = barreja(pool);
+      u.f.forEach((f, i) => { cua.push(exercici(ws[i % ws.length], pool)); cua.push(frase(f, pool)); });
+      cua.push(parelles(ws.slice(3, 7).length >= 3 ? ws.slice(3, 7) : ws.slice(0, 4)));
+    } else if (l.tipus === "gramatica") {
+      const gs = barreja(u.g || []), ls = barreja(pool.filter(potLletres)).slice(0, 3);
+      gs.forEach((g, i) => { cua.push(buit(g)); if (ls[i]) cua.push(lletres(ls[i])); });
+    } else {
+      const ws = barreja(pool).slice(0, 6);
+      ws.forEach((w) => cua.push(exercici(w, pool)));
+      barreja(u.f).slice(0, 2).forEach((f) => cua.splice(Math.floor(Math.random() * cua.length) + 1, 0, frase(f, pool)));
+      const abans = TOTES.filter((x) => x.u < ui);
+      barreja(abans).slice(0, 2).forEach((w) => cua.push(exercici(w, UNITATS[w.u].w)));
+      barreja(u.g || []).slice(0, 2).forEach((g) => cua.splice(Math.floor(Math.random() * cua.length) + 1, 0, buit(g)));
+      const lw = barreja(pool.filter(potLletres))[0]; if (lw) cua.push(lletres(lw));
+      cua.push(parelles(barreja(pool).slice(0, 4)));
+    }
+    L = { ui, li, cua, fetes: 0, errors: 0, primers: [], repetits: new Set(), actual: null, bloquejat: false };
+    vista = "llico";
+    seguentAng();
+  }
+  function seguentAng() {
+    L.actual = L.cua.shift() || null;
+    L.bloquejat = false;
+    if (!L.actual) return acabaLlico();
+    pintaLlico();
+    const x = L.actual;
+    if (x.t === "nova" || x.t === "escolta" || x.t === "en_cat" || x.t === "lletres") parlaEn(x.w.en);
+  }
+  const dibuix = (w) => /^\d+$/.test(w.e) ? `<span class="xifra-gran">${w.e}</span>` : w.e;
+  function pintaLlico() {
+    const x = L.actual, total = L.fetes + L.cua.length + 1;
+    const altaveu = (text) => `<div class="altaveus"><button class="altaveu" data-fa="ang_escolta" aria-label="Escolta">🔊</button>
+      <button class="altaveu lent" data-fa="ang_lent" aria-label="Escolta a poc a poc">🐢</button></div>`;
+    let cos = "";
+    if (x.t === "nova") {
+      cos = `<p class="etiqueta-nova">Paraula nova!</p>
+        <div class="targeta-nova">${x.w.e ? `<span class="dibuix-gran">${dibuix(x.w)}</span>` : ""}
+          <span class="paraula-en">${esc(x.w.en)}</span><span class="paraula-ca">${esc(x.w.ca)}</span>${altaveu()}</div>
+        <button class="boto continua" data-fa="ang_continua">Continua</button>`;
+    } else if (x.t === "escolta") {
+      cos = `<p class="consigna">Escolta i toca el dibuix</p>${altaveu()}
+        <div class="ops-ang dibuixos">${x.ops.map((o, i) => `<button class="op-ang" data-fa="ang_op" data-arg="${i}" aria-label="Opció ${i + 1}"><span class="dibuix-op">${dibuix(o)}</span></button>`).join("")}</div>`;
+    } else if (x.t === "dibuix" || x.t === "cat_en") {
+      const que = x.t === "dibuix" ? `<span class="dibuix-gran">${dibuix(x.w)}</span>` : `<span class="paraula-ca gran">«${esc(x.w.ca)}»</span>`;
+      cos = `<p class="consigna">Com es diu en anglès?</p><div class="pregunta-ang">${que}</div>
+        <div class="ops-ang">${x.ops.map((o, i) => `<button class="op-ang text" data-fa="ang_op" data-arg="${i}">${esc(o.en)}</button>`).join("")}</div>`;
+    } else if (x.t === "en_cat") {
+      cos = `<p class="consigna">Què vol dir?</p><div class="pregunta-ang"><span class="paraula-en">${esc(x.w.en)}</span>${altaveu()}</div>
+        <div class="ops-ang">${x.ops.map((o, i) => `<button class="op-ang text" data-fa="ang_op" data-arg="${i}">${esc(o.ca)}</button>`).join("")}</div>`;
+    } else if (x.t === "parelles") {
+      const esq = x.ws.map((w, i) => `<button class="par${x.fets.indexOf(i) >= 0 ? " fet" : ""}${x.sel.e === i ? " triat" : ""}" data-fa="ang_par" data-arg="e:${i}"
+        ${x.fets.indexOf(i) >= 0 ? "disabled" : ""}>${esc(w.en)}</button>`).join("");
+      const dre = x.dreta.map((i) => `<button class="par${x.ambDibuix ? " dibuix" : ""}${x.fets.indexOf(i) >= 0 ? " fet" : ""}${x.sel.c === i ? " triat" : ""}" data-fa="ang_par" data-arg="c:${i}"
+        ${x.fets.indexOf(i) >= 0 ? "disabled" : ""}>${x.ambDibuix ? dibuix(x.ws[i]) : esc(x.ws[i].ca)}</button>`).join("");
+      cos = `<p class="consigna">Uneix les parelles</p><div class="parelles"><div>${esq}</div><div>${dre}</div></div>`;
+    } else if (x.t === "buit") {
+      const [abans, despres] = x.g[0].split("___");
+      cos = `<p class="consigna">Completa la frase</p>
+        <div class="pregunta-ang"><p class="frase-buit">${esc(abans)}<span class="buit-caixa" id="buit">?</span>${esc(despres)}</p>
+          <span class="paraula-ca">«${esc(x.g[3])}»</span></div>
+        <div class="ops-ang">${x.ops.map((o, i) => `<button class="op-ang text" data-fa="ang_op" data-arg="${i}">${esc(o)}</button>`).join("")}</div>`;
+    } else if (x.t === "lletres") {
+      const caselles = [...x.w.en].map((c, i) => {
+        if (x.donades.indexOf(i) >= 0) return `<span class="casella donada">${esc(c)}</span>`;
+        const k = x.falten.indexOf(i), b = x.posades[k];
+        return b === null ? `<span class="casella"></span>` : `<button class="casella plena" data-fa="ang_casella" data-arg="${k}">${esc(x.banc[b])}</button>`;
+      }).join("");
+      const que = x.w.e && x.w.p ? `<span class="dibuix-gran">${dibuix(x.w)}</span>` : `<span class="paraula-ca gran">«${esc(x.w.ca)}»</span>`;
+      cos = `<p class="consigna">Escriu la paraula amb les lletres</p><div class="pregunta-ang">${que}${altaveu()}</div>
+        <div class="caselles" id="caselles">${caselles}</div>
+        <div class="banc lletres">${x.banc.map((c, k) => `<button class="fitxa lletra${x.posades.indexOf(k) >= 0 ? " buida" : ""}" data-fa="ang_lletra" data-arg="${k}"
+          ${x.posades.indexOf(k) >= 0 ? "disabled" : ""}>${esc(c)}</button>`).join("")}</div>`;
+    } else if (x.t === "frase") {
+      cos = `<p class="consigna">Posa la frase en anglès</p>
+        <div class="pregunta-ang"><span class="paraula-ca gran">«${esc(x.f[1])}»</span>${altaveu()}</div>
+        <div class="linia-frase">${x.posades.map((k, j) => `<button class="fitxa" data-fa="ang_treu" data-arg="${j}">${esc(x.banc[k])}</button>`).join("")}</div>
+        <div class="banc">${x.banc.map((t, k) => `<button class="fitxa${x.posades.indexOf(k) >= 0 ? " buida" : ""}" data-fa="ang_fitxa" data-arg="${k}"
+          ${x.posades.indexOf(k) >= 0 ? "disabled" : ""}>${esc(t)}</button>`).join("")}</div>
+        <button class="boto continua" data-fa="ang_comprova" ${x.posades.length ? "" : "disabled"}>Comprova</button>`;
+    }
+    $app.innerHTML = `
+      <div class="llico-cap"><button class="tanca" data-fa="ang_surt" aria-label="Surt de la lliçó">✕</button>
+        <div class="progres" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${L.fetes}"><i style="width:${Math.round(100 * L.fetes / total)}%"></i></div></div>
+      <section class="exercici-ang">${cos}</section>
+      <div class="full" id="full" hidden></div>`;
+    alcada();
+  }
+  function textAltaveu() { const x = L.actual; return x.t === "frase" ? x.f[0] : x.w.en; }
+  function full(be, text, continua) {
+    const f = document.getElementById("full"); if (!f) return;
+    f.className = "full " + (be ? "si" : "no");
+    f.innerHTML = `<p><b>${be ? "Molt bé!" : "Gairebé!"}</b>${text ? `<span>${text}</span>` : ""}</p>
+      ${continua ? `<button class="boto" style="--c:${be ? "#12A982" : "#F2544A"}" data-fa="ang_continua">Continua</button>` : ""}`;
+    f.hidden = false;
+  }
+  function notaResposta(be) {
+    const x = L.actual;
+    if (!L.repetits.has(x)) L.primers.push(be);
+    if (!be) {
+      L.errors += 1;
+      if (!L.repetits.has(x) || L.cua.length < 2) {      // torna a sortir al final, amb les opcions barrejades
+        const copia = Object.assign({}, x, x.ops ? { ops: barreja(x.ops) } : {}, x.t === "frase" ? { banc: barreja(x.banc), posades: [] } : {},
+          x.t === "lletres" ? { banc: barreja(x.banc), posades: x.falten.map(() => null) } : {});
+        L.repetits.add(copia); L.cua.push(copia);
+      }
+    }
+  }
+  function respostaAng(i) {
+    const x = L.actual; if (L.bloquejat || !x || !x.ops) return;
+    L.bloquejat = true;
+    const bona = x.t === "buit" ? x.g[1] : x.w, be = x.ops[i] === bona;
+    const botons = document.querySelectorAll(".op-ang");
+    botons.forEach((b, k) => { b.disabled = true; if (x.ops[k] === bona) b.classList.add("bona"); });
+    if (!be) botons[i].classList.add("dolenta");
+    notaResposta(be);
+    const sencera = x.t === "buit" ? x.g[0].replace("___", x.g[1]) : null;
+    if (x.t === "buit") { const c = document.getElementById("buit"); if (c) { c.textContent = x.g[1]; c.classList.add("ple"); } }
+    parlaEn(sencera || x.w.en);
+    L.fetes += 1;
+    if (be) { so("si"); full(true, sencera ? esc(sencera) : ""); setTimeout(() => { if (L && L.actual === x) seguentAng(); }, sencera ? 1800 : 1100); }
+    else { so("no"); full(false, sencera ? esc(sencera) : `${esc(x.w.en)} = ${esc(x.w.ca)}`, true); }
+  }
+  function parellaAng(arg) {
+    const x = L.actual; if (!x || x.t !== "parelles") return;
+    const [costat, n] = arg.split(":"); const i = +n;
+    if (costat === "e") { x.sel.e = i; parlaEn(x.ws[i].en); } else x.sel.c = i;
+    if (x.sel.e !== undefined && x.sel.c !== undefined) {
+      if (x.sel.e === x.sel.c) { x.fets.push(i); so("si"); }
+      else { so("no"); L.errors += 1; }
+      const mal = x.sel.e !== x.sel.c, se = x.sel.e, sc = x.sel.c;
+      x.sel = {};
+      pintaLlico();
+      if (mal) document.querySelectorAll(`.par[data-arg="e:${se}"], .par[data-arg="c:${sc}"]`).forEach((b) => b.classList.add("tremola"));
+      if (x.fets.length === x.ws.length) { L.primers.push(true); L.fetes += 1; L.bloquejat = true; full(true, "Totes unides!"); setTimeout(() => { if (L && L.actual === x) seguentAng(); }, 1100); }
+      return;
+    }
+    pintaLlico();
+  }
+  function fitxaAng(fa, k) {
+    const x = L.actual; if (!x || x.t !== "frase" || L.bloquejat) return;
+    if (fa === "ang_fitxa") { if (x.posades.indexOf(k) < 0) { x.posades.push(k); parlaEn(x.banc[k]); } }
+    else x.posades.splice(k, 1);
+    pintaLlico();
+  }
+  function lletraAng(fa, k) {
+    const x = L.actual; if (!x || x.t !== "lletres" || L.bloquejat) return;
+    if (fa === "ang_lletra") { const lliure = x.posades.indexOf(null); if (lliure < 0 || x.posades.indexOf(k) >= 0) return; x.posades[lliure] = k; }
+    else x.posades[k] = null;
+    pintaLlico();
+    if (x.posades.indexOf(null) >= 0) return;
+    L.bloquejat = true;
+    const paraula = [...x.w.en].map((c, i) => x.donades.indexOf(i) >= 0 ? c : x.banc[x.posades[x.falten.indexOf(i)]]).join("");
+    const be = paraula === x.w.en;
+    notaResposta(be); L.fetes += 1;
+    document.querySelectorAll(".lletra, .casella.plena").forEach((b) => { b.disabled = true; });
+    document.getElementById("caselles").classList.add(be ? "bona" : "dolenta");
+    parlaEn(x.w.en);
+    if (be) { so("si"); full(true, esc(x.w.en)); setTimeout(() => { if (L && L.actual === x) seguentAng(); }, 1300); }
+    else { so("no"); full(false, `${esc(x.w.en)} = ${esc(x.w.ca)}`, true); }
+  }
+  function comprovaFrase() {
+    const x = L.actual; if (!x || x.t !== "frase" || L.bloquejat) return;
+    L.bloquejat = true;
+    const be = x.posades.map((k) => x.banc[k]).join(" ") === x.bones.join(" ");
+    notaResposta(be);
+    L.fetes += 1;
+    document.querySelectorAll(".fitxa").forEach((b) => { b.disabled = true; });
+    parlaEn(x.f[0]);
+    if (be) { so("si"); full(true, esc(x.f[0])); setTimeout(() => { if (L && L.actual === x) seguentAng(); }, 1600); }
+    else { so("no"); full(false, esc(x.f[0]), true); }
+  }
+  function acabaLlico() {
+    const est = L.errors === 0 ? 3 : L.errors <= 2 ? 2 : 1, clau = L.ui + ":" + L.li;
+    agCarrega();
+    const millor = Math.max(+AG.fet[clau] || 0, est);
+    AG.fet[clau] = millor;
+    if (AG.dies.indexOf(dia(new Date())) < 0) AG.dies.push(dia(new Date()));
+    agDesa();
+    const bones = L.primers.filter(Boolean).length;
+    if (L.primers.length) demana("resultats", { respostes: L.primers.slice(0, 20) });
+    const u = UNITATS[L.ui];
+    vista = "angles_fi";
+    $app.innerHTML = `
+      <section class="final">
+        <img class="mascota" src="${img("angles")}" alt="">
+        <h1>Lliçó acabada!</h1>
+        <p class="estrelles-grans" aria-label="${est} estrelles de 3">${"★".repeat(est)}<span>${"☆".repeat(3 - est)}</span></p>
+        <p class="rec">${esc(u.en)}: ${bones} de ${L.primers.length} a la primera</p>
+        <p class="xips centrat"><span class="xip">🔥 ${ratxaDies() === 1 ? "1 dia" : ratxaDies() + " dies seguits"}</span><span class="xip">⭐ ${estrellesTotals()}</span></p>
+        <button class="boto" style="--c:#12A982" data-fa="ang_cami">Continua</button>
+      </section>`;
+    adalt(); alcada();
+    so("festa"); confeti(est === 3 ? 40 : 20);
+    L = null;
   }
 
   // medalles: a pantalla completa, de una en una, i se'n van soles (mai una X petita)

@@ -254,3 +254,95 @@ img { user-select: none; -webkit-user-drag: none; }
   .gominola .nom { font-size: 1.12rem; }
   .gominola .desc { font-size: .82rem; }
 }
+
+/* ---------------------------------------------------------------- ANGLÈS (20 des 2026)
+   Un camí de bombolles que baixa fent ziga-zaga, com un riu de pedres per saltar. Una unitat = un color. */
+.cami { display: grid; gap: 26px; padding-bottom: 30px; }
+.unitat-cap { display: flex; align-items: center; gap: 12px; background: var(--c); color: var(--blanc); border-radius: 24px;
+  padding: 12px 16px; box-shadow: var(--gruix), var(--ombra); }
+.unitat-e { font-size: 2.3rem; line-height: 1; filter: drop-shadow(0 3px 2px rgba(40, 20, 70, .3)); }
+.unitat-t { display: grid; font-size: .98rem; line-height: 1.2; }
+.unitat-t b { font-family: var(--titol); font-weight: 400; font-size: 1.45rem; letter-spacing: .01em; text-shadow: 0 2px 0 rgba(40, 20, 70, .25); }
+.unitat-n { margin-left: auto; font-family: var(--titol); font-size: 1.1rem; background: rgba(255, 255, 255, .25); border-radius: 999px; padding: 4px 10px; }
+.nodes { display: grid; justify-items: center; gap: 14px; padding-top: 22px; }
+.node-lloc { position: relative; display: grid; justify-items: center; gap: 4px; transform: translateX(var(--x)); }
+.node { width: 78px; height: 72px; border-radius: 50%; font-size: 2rem; background: var(--c); color: var(--blanc);
+  box-shadow: inset 0 -8px 0 rgba(40, 20, 70, .25), inset 0 6px 0 rgba(255, 255, 255, .35), var(--ombra); }
+.node.fet { background: var(--gira-sol); }
+.node:disabled { background: #D9D3E6; box-shadow: inset 0 -8px 0 rgba(40, 20, 70, .12); cursor: default; font-size: 1.6rem; }
+.node.actual { animation: respira 1.8s ease-in-out infinite; outline: 6px solid rgba(255, 255, 255, .9); outline-offset: 2px; }
+@keyframes respira { 50% { transform: translateY(-5px) scale(1.04); } }
+.node-nom { font-weight: 700; font-size: .9rem; color: var(--tinta-suau); display: grid; justify-items: center; line-height: 1.15; }
+.estrelles { color: #E0A400; font-size: 1rem; letter-spacing: 1px; }
+.comenca { position: absolute; top: -34px; background: var(--blanc); color: var(--tinta); font-family: var(--titol); font-size: 1rem;
+  padding: 4px 12px; border-radius: 12px; box-shadow: var(--ombra); white-space: nowrap; z-index: 2; }
+.comenca::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--blanc); }
+
+.llico-cap { display: flex; align-items: center; gap: 12px; margin: 2px 0 18px; }
+.tanca { width: 48px; height: 48px; border-radius: 50%; background: var(--blanc); font-size: 1.4rem; color: var(--tinta-suau); box-shadow: var(--ombra); flex: none; }
+.progres { flex: 1; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, .75); overflow: hidden; box-shadow: inset 0 3px 0 rgba(40, 20, 70, .1); }
+.progres i { display: block; height: 100%; background: var(--menta); border-radius: 999px; transition: width 300ms;
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, .35); }
+.exercici-ang { display: grid; gap: 16px; justify-items: center; max-width: 560px; margin: 0 auto; padding-bottom: 150px; }
+.exercici-ang .consigna { margin: 0; text-align: center; }
+.etiqueta-nova { margin: 0; font-family: var(--titol); font-size: 1.4rem; color: var(--raim); }
+.targeta-nova, .pregunta-ang { display: grid; justify-items: center; gap: 8px; background: var(--blanc); border-radius: 28px; padding: 22px 26px;
+  box-shadow: var(--ombra); min-width: min(100%, 300px); text-align: center; }
+.pregunta-ang { background: transparent; box-shadow: none; padding: 4px; }
+.dibuix-gran { font-size: 5.5rem; line-height: 1.1; font-family: "Noto Color Emoji", var(--lletra); }
+.xifra-gran { font-family: var(--titol); color: var(--raim); }
+.paraula-en { font-family: var(--titol); font-size: clamp(2.2rem, 10vw, 3rem); line-height: 1.05; color: var(--tinta); }
+.paraula-ca { font-size: 1.2rem; color: var(--tinta-suau); font-weight: 700; }
+.paraula-ca.gran { font-size: clamp(1.4rem, 6vw, 1.8rem); color: var(--tinta); }
+.altaveus { display: flex; gap: 10px; justify-content: center; }
+.altaveu { width: 64px; height: 58px; border-radius: 18px; background: var(--mar); font-size: 1.8rem;
+  box-shadow: inset 0 -7px 0 rgba(40, 20, 70, .22), inset 0 5px 0 rgba(255, 255, 255, .35), var(--ombra); }
+.altaveu.lent { width: 54px; background: var(--menta); font-size: 1.5rem; }
+.ops-ang { display: grid; gap: 12px; width: 100%; }
+.ops-ang.dibuixos { grid-template-columns: repeat(3, 1fr); }
+.op-ang { background: var(--blanc); border-radius: 22px; padding: 16px; font-family: var(--titol); font-size: 1.5rem; color: var(--tinta);
+  box-shadow: inset 0 -6px 0 rgba(40, 20, 70, .12), var(--ombra); min-height: 64px; }
+.op-ang .dibuix-op { font-size: 3.4rem; line-height: 1.1; font-family: "Noto Color Emoji", var(--lletra); }
+.op-ang .dibuix-op .xifra-gran { font-size: 3rem; }
+.op-ang.bona { background: #C8F5E6; box-shadow: inset 0 -6px 0 #12A982, var(--ombra); animation: bona 400ms; }
+.op-ang.dolenta { background: #FFD9D4; box-shadow: inset 0 -6px 0 var(--tomata), var(--ombra); animation: no 420ms; }
+.op-ang:disabled { cursor: default; }
+.parelles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.parelles > div { display: grid; gap: 10px; }
+.par { background: var(--blanc); border-radius: 18px; min-height: 64px; padding: 8px; font-family: var(--titol); font-size: 1.3rem; color: var(--tinta);
+  box-shadow: inset 0 -5px 0 rgba(40, 20, 70, .12), var(--ombra); }
+.par.dibuix { font-size: 2.4rem; font-family: "Noto Color Emoji", var(--lletra); }
+.par.dibuix .xifra-gran { font-size: 2rem; }
+.par.triat { outline: 4px solid var(--mar); background: #DDF0FF; }
+.par.fet { opacity: .35; background: #C8F5E6; box-shadow: none; }
+.par.tremola, .fitxa.tremola { animation: no 420ms; }
+.linia-frase { width: 100%; min-height: 64px; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; padding: 8px 0 12px;
+  border-bottom: 3px dashed rgba(59, 42, 92, .3); }
+.banc { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.fitxa { background: var(--blanc); border-radius: 14px; padding: 10px 16px; font-family: var(--lletra); font-weight: 700; font-size: 1.3rem; color: var(--tinta);
+  box-shadow: inset 0 -5px 0 rgba(40, 20, 70, .14), 0 6px 10px -6px rgba(59, 42, 92, .4); }
+.fitxa.buida { background: rgba(255, 255, 255, .4); color: transparent; box-shadow: none; }
+.boto.continua { width: min(100%, 360px); }
+.boto:disabled { opacity: .45; cursor: default; }
+.full { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; padding: 16px 20px max(16px, env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; animation: puja 220ms ease-out; }
+.full[hidden] { display: none; }
+.full.si { background: #C8F5E6; color: #0E6E53; } .full.no { background: #FFE0DB; color: #B23A2C; }
+.full p { margin: 0; display: grid; gap: 2px; font-size: 1.15rem; }
+.full b { font-family: var(--titol); font-weight: 400; font-size: 1.7rem; }
+@keyframes puja { from { transform: translateY(100%); } }
+.estrelles-grans { margin: 0; font-size: 3.4rem; color: #E0A400; letter-spacing: 4px; line-height: 1; }
+.estrelles-grans span { color: rgba(59, 42, 92, .25); }
+/* Completa la frase i lletres a sota */
+.frase-buit { margin: 0; font-family: var(--titol); font-size: clamp(1.6rem, 7vw, 2.1rem); line-height: 1.35; text-align: center; color: var(--tinta); }
+.buit-caixa { display: inline-block; min-width: 3.2em; margin: 0 .2em; padding: 0 .3em; border-bottom: 4px solid var(--raim); color: var(--raim); }
+.buit-caixa.ple { color: #0E6E53; border-color: #12A982; }
+.caselles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.casella { width: 50px; height: 58px; border-radius: 14px; display: grid; place-items: center; background: rgba(255, 255, 255, .55);
+  border: 3px dashed rgba(59, 42, 92, .35); font-family: var(--titol); font-size: 2rem; color: var(--tinta); }
+.casella.donada { background: transparent; border: 0; border-bottom: 4px solid rgba(59, 42, 92, .35); border-radius: 0; color: var(--tinta-suau); }
+.casella.plena { background: var(--blanc); border: 3px solid var(--mar); }
+.caselles.bona .casella.plena { border-color: #12A982; background: #C8F5E6; }
+.caselles.dolenta { animation: no 420ms; }
+.caselles.dolenta .casella.plena { border-color: var(--tomata); background: #FFE0DB; }
+.fitxa.lletra { width: 54px; height: 58px; padding: 0; font-family: var(--titol); font-size: 1.9rem; }

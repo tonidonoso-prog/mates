@@ -671,7 +671,7 @@ CONCURS_N = 10                                            # preguntes per partid
 CONCURS_SEGONS = {"Fàcil": 25, "Normal": 20, "Difícil": 15}
 CONCURS_PAUSA = 2.5           # segons que es veu si l'ha encertada abans de la seguent
 # blocs nous: a la portada surten daurats i amb "NOU!" fins a aquesta data
-NOU_FINS = {"Concurs": datetime.date(2026, 12, 15), "Recta": datetime.date(2026, 12, 24)}
+NOU_FINS = {"Concurs": datetime.date(2026, 12, 15), "Recta": datetime.date(2026, 12, 24), "Angles": datetime.date(2027, 1, 31)}
 
 
 def _opcions_numeriques(ans):
@@ -2489,14 +2489,17 @@ def compta_obertura(block):
 
 
 # Jocs que nomes existeixen a la cara nova (24 nov 2026: la recta numerica, com a l'escola)
-BLOCS_NOUS = [("📏", "RECTA NUMÈRICA", "Recta", "Suma i resta fent salts de 10")]
+BLOCS_NOUS = [("📏", "RECTA NUMÈRICA", "Recta", "Suma i resta fent salts de 10"),
+              ("🦜", "ANGLÈS", "Angles", "Paraules i frases en anglès, pas a pas")]   # nomes a la cara nova (20 des 2026)
 
 
 def blocs_ordenats(amb_nous=False):
     """KAHOOT sempre el primer (el que mes tira, el Toni ho va demanar); la resta, dels mes oberts als menys."""
     n = _obertures()["n"]
     tots = BLOCKS + (BLOCS_NOUS if amb_nous else [])
-    resta = sorted((b for b in tots if b[2] != "Concurs"), key=lambda b: -n.get(b[2], 0))
+    # un joc amb l'etiqueta NOU va just despres del KAHOOT: si no, sense obertures quedaria l'ultim i ningu el veuria
+    nou = lambda b: b[2] in NOU_FINS and avui() <= NOU_FINS[b[2]]
+    resta = sorted((b for b in tots if b[2] != "Concurs"), key=lambda b: (not nou(b), -n.get(b[2], 0)))
     return [b for b in BLOCKS if b[2] == "Concurs"] + resta
 
 
@@ -3320,7 +3323,7 @@ cg_entra_per_url()          # si s'ha obert amb el QR d'una sala (?sala=<PIN>), 
 _AVENTURA = components.declare_component("aventura", path=str(BASE_DIR / "web" / "juego"))
 IMG_BLOC = {"Mates": "mates", "Calcul": "calcul", "Lectura": "lectura", "Lletres": "lletres", "Sopa": "sopa",
             "Memory": "memory", "Penjat": "penjat", "Colors": "colors", "Golut": "golut", "Concurs": "concurs",
-            "Repte": "repte", "Recta": "recta"}
+            "Repte": "repte", "Recta": "recta", "Angles": "angles"}
 
 
 # Una frase per a cada tipus de calcul mental: sense ella la piramide no l'entenia ningu (24 nov 2026, el Toni)
