@@ -14,8 +14,10 @@ CAP = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 IFR = "iframe[title='app.aventura']"
 VEU = """
 window.__dit = [];
+// en silenci: les proves no han de sonar pels altaveus del Mac (el Toni, 21 des 2026: «no paro de escuchar a la app»)
+const __play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.muted = true; return __play.call(this); };
 window.SpeechSynthesisUtterance = function (t) { this.text = t; };
-Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => window.__dit.push(u.text), cancel: () => {}, getVoices: () => [] } });
+Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => {}, cancel: () => {}, getVoices: () => [] } });
 """
 
 
@@ -157,7 +159,7 @@ with sync_playwright() as p:
         noms = f.locator(".gominola .nom").all_inner_texts()
         print(tag, "portada:", noms[:4])
         assert "ANGLÈS" in noms[:4], noms
-        f.locator("button[data-arg='Angles']").click(); f.locator(".cami").wait_for(timeout=15000); time.sleep(0.8)
+        f.locator("button[data-arg='Angles']").click(); f.locator(".prestatge").wait_for(timeout=15000); f.locator("button[data-fa='ang_cami']").click(); f.locator(".cami").wait_for(timeout=15000); time.sleep(0.8)
         assert f.locator(".unitat").count() == 14
         assert f.locator(".node.actual").count() == 14          # la primera bombolla de cada tema, oberta
         pg.screenshot(path=f"{CAP}/angles_cami_{tag}.png")
@@ -203,7 +205,7 @@ with sync_playwright() as p:
         f.locator("button[data-fa='ang_cami']").click(); time.sleep(0.8)
         # tornar a entrar: el progrés és d'aquest dispositiu
         pg.goto(URL); el = pg.wait_for_selector(IFR, timeout=120000); time.sleep(5); f = el.content_frame()
-        f.locator("button[data-arg='Angles']").click(); f.locator(".cami").wait_for(timeout=15000); time.sleep(0.8)
+        f.locator("button[data-arg='Angles']").click(); f.locator(".prestatge").wait_for(timeout=15000); f.locator("button[data-fa='ang_cami']").click(); f.locator(".cami").wait_for(timeout=15000); time.sleep(0.8)
         fets = f.locator(".node.fet").count()
         xips = f.locator(".barra .xip").all_inner_texts()
         print(tag, "en tornar:", fets, "fetes |", xips)
