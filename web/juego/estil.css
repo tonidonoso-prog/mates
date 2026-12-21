@@ -585,3 +585,27 @@ main#app > .targeta-nova, main#app > .boto { display: grid; margin: 12px auto; }
 .sd-dib:active { transform: translateY(3px); }
 .boto.secundari:not(.continua) { --c: #FFFFFF; color: var(--tinta); }
 .boto:disabled { opacity: .5; }
+
+/* Robot i Sudoku a pantalles baixes (verificador 21 des 2026): el nivell va a la fila de l'Inici per guanyar alçada,
+   tauler amb topall d'alçada perquè tauler i fletxes/paleta es vegin alhora; tot tocable a 44 px. */
+.joc-compacte { flex-wrap: nowrap; }
+.joc-compacte .nivells { margin: 0; }
+.nivells button { min-height: 44px; }
+.sd-tauler { width: min(100%, 400px, 46vh); }
+.sd-cel { font-size: calc(min(100vw, 400px, 46vh) / var(--n) * .55); }
+.sd-paleta[style*="--n:6"] { gap: 4px; }
+@media (max-width: 380px) {
+  .joc-compacte .nav.inici { font-size: 0; padding: 0 8px; gap: 0; }
+  .joc-compacte .nivells button { padding: 0 9px; font-size: .95rem; }
+}
+@media (max-height: 700px) {
+  .joc-compacte + .barra { margin: 0 0 8px; }
+  .joc-compacte + .barra .mini { width: 38px; height: 38px; }
+  .rb-consigna, .sd-consigna { font-size: .95rem; min-height: 0; margin-bottom: 8px; }
+  .rb-tauler { width: min(100%, 420px, 36vh); }
+  .rb-cel { font-size: calc(min(100vw, 420px, 36vh) / var(--n) * .56); }
+  .rb-programa { min-height: 46px; margin-bottom: 8px; }
+  .rb-fletxa { height: 60px; }
+  .sd-tauler { width: min(100%, 400px, 42vh); margin-bottom: 10px; }
+  .sd-cel { font-size: calc(min(100vw, 400px, 42vh) / var(--n) * .55); }
+}

@@ -160,7 +160,7 @@ def juga_sudoku(f, pg, tag, equivoca=True, rondes=3):
                 mal = (sol[i] + 1) % n
                 f.locator(f"button[data-fa='sd_dib'][data-arg='{mal}']").click(); time.sleep(0.3)
                 msg = f.locator(".sd-consigna").inner_text()
-                assert "Ja hi ha" in msg or "no hi va" in msg, msg
+                assert "Ja hi ha" in msg or "va en una altra casella" in msg, msg
                 assert f.locator(".sd-cel.zona").count() >= n, "no s'il·lumina la fila/columna/quadre"
                 pg.screenshot(path=f"{CAP}/sudoku_mal_{tag}.png")
                 f.locator(f"button[data-fa='sd_cel'][data-arg='{i}']").click(); time.sleep(0.1)

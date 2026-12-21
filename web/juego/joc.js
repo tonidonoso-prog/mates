@@ -1258,10 +1258,9 @@
     const fletxa = (d) => `<button class="rb-fletxa rb-${d}" data-fa="rb_dir" data-arg="${d}" ${RB.corrent ? "disabled" : ""}>
       <span aria-hidden="true">${RB_DIRS[d][2]}</span><small>${RB_DIRS[d][3]}</small></button>`;
     $app.innerHTML = `
-      <nav class="navegacio">${botoInici("joc_inici")}</nav>
+      <nav class="navegacio joc-compacte">${botoInici("joc_inici")}${nivells()}</nav>
       <div class="barra"><img class="mini" src="${img("robot")}" alt=""><h1>Robot programador</h1>
         <span class="xips"><span class="xip">${RB.ronda} / ${RB_RONDES}</span></span></div>
-      ${nivells()}
       <p class="consigna rb-consigna">${missatge || (t.poma ? "Porta el robot a la ⭐, però abans ha d'agafar la 🍎!" : "Porta el robot fins a l'estrella ⭐. Fes el camí amb les fletxes i prem Endavant!")}</p>
       <div class="rb-tauler" style="--n:${n}">${cel}</div>
       <div class="rb-programa" aria-label="Programa"><div class="rb-ordres">${prog}</div>
@@ -1366,10 +1365,9 @@
         : `<button class="${cls}" data-fa="sd_cel" data-arg="${i}" aria-label="Casella buida, fila ${r + 1}, columna ${c + 1}"></button>`;
     }).join("");
     $app.innerHTML = `
-      <nav class="navegacio">${botoInici("joc_inici")}</nav>
+      <nav class="navegacio joc-compacte">${botoInici("joc_inici")}${nivells()}</nav>
       <div class="barra"><img class="mini" src="${img("sudoku")}" alt=""><h1>Sudoku</h1>
         <span class="xips"><span class="xip">${SD.ronda} / ${SD_RONDES}</span></span></div>
-      ${nivells()}
       <p class="consigna sd-consigna">${missatge || "Cada dibuix només una vegada a cada fila, a cada columna i a cada quadre."}</p>
       <div class="sd-tauler" style="--n:${n}">${cel}</div>
       <div class="sd-paleta" style="--n:${n}">${dib.map((d, v) => `<button class="sd-dib" data-fa="sd_dib" data-arg="${v}" aria-label="Posa ${d}">${d}</button>`).join("")}</div>`;
@@ -1391,7 +1389,8 @@
     }
     SD.errors += 1; SD.mal = i; so("no");
     const [bh, bw] = sdCaixa(n), r = Math.floor(i / n), c = i % n, d = SD_DIB[n][v];
-    let per = "Aquí no hi va. Mira bé la fila, la columna i el quadre.";
+    // si no es repeteix enlloc, el dibuix encara falta en aquesta fila: va en una altra casella de la fila (pista concreta; verificador)
+    let per = `Aquí no. El ${d} va en una altra casella d'aquesta fila.`;
     if ([...Array(n).keys()].some((j) => s.g[r * n + j] === v)) per = `Ja hi ha un ${d} en aquesta fila.`;
     else if ([...Array(n).keys()].some((j) => s.g[j * n + c] === v)) per = `Ja hi ha un ${d} en aquesta columna.`;
     else { const br = r - r % bh, bc = c - c % bw; for (let y = br; y < br + bh; y++) for (let x = bc; x < bc + bw; x++) if (s.g[y * n + x] === v) per = `Ja hi ha un ${d} en aquest quadre.`; }
