@@ -508,3 +508,16 @@ main#app > .targeta-nova, main#app > .boto { display: grid; margin: 12px auto; }
 /* comptadors d'Anglès (🔥 i ⭐ · 🦄) en una sola línia també a 320 px */
 .barra .xip { white-space: nowrap; }
 @media (max-width: 360px) { .barra { gap: 6px; } .barra .mini { width: 40px; height: 40px; } .barra .xips { gap: 5px; } .barra .xip { padding: 5px 8px; font-size: .92rem; } }
+
+/* ---------------------------------------------------------------- CONTES PER LLEGIR (21 des 2026)
+   Lletra d'escola (Andika) més gran; amb .maj tot el que es llegeix va en MAJÚSCULES (lletra de pal, 1r).
+   A les escenes l'ordre dels emojis compta («l'últim de la fila»): mai en dues línies. */
+.text-llegir { font-family: var(--lletra); }
+.text-conte.text-llegir { font-size: clamp(1.7rem, 7.4vw, 2.3rem); line-height: 1.45; font-weight: 700; letter-spacing: .01em; }
+.pregunta-en.text-llegir, .frase-llegir { font-size: clamp(1.4rem, 6.2vw, 1.9rem); font-weight: 700; line-height: 1.35; }
+.op-ang.text.text-llegir { font-size: clamp(1.15rem, 5vw, 1.4rem); }
+.maj .text-llegir { text-transform: uppercase; }
+.lletra-maj { padding: 0 18px; font-size: 1.3rem; }
+.pestanyes.dues { grid-template-columns: 1fr 1fr; }
+.ops-ang.escenes .op-ang.escena-op { flex-wrap: nowrap; }
+.ops-ang.escenes .op-ang.escena-op span { font-size: clamp(1.9rem, 10vw, 3.2rem); }

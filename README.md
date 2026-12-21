@@ -34,6 +34,7 @@ Aquesta aplicació està optimitzada per ser desplegada a **Streamlit Cloud**.
 - Dibuixos per pintar: [OpenMoji](https://openmoji.org/), llicència CC BY-SA 4.0.
 - Dibuixos 3D de la portada i dels jocs (el robot no; el lloro de l'anglès sí): [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft, llicència MIT.
 - Veu en anglès: gravada amb [Piper](https://github.com/rhasspy/piper) (MIT) i la veu britànica «Cori» (en_GB-cori-high, gravacions de domini públic de Cori Samuel a LibriVox). Es torna a gravar amb `eines/grava_veu.py` quan canvia el contingut.
+- Veu en català dels «Contes per llegir»: gravada amb Piper i la veu «Ona» (ca_ES-upc_ona-medium), entrenada amb el corpus [UPC Festcat](https://collectivat.cat/asr#upc-festcat-tts-corpora) (Universitat Politècnica de Catalunya), llicència CC BY-SA 3.0 ES. Els MP3 de `web/juego/veu_ca/` es comparteixen amb la mateixa llicència. Es grava amb `eines/grava_veu.py <model> ca`.
 
 ## 🔒 Privacitat
 L'app no demana cap nom. Cada mòbil o tauleta té un número a l'atzar (guardat al navegador, `am_dispositiu`) i al servidor només hi van aquest número, els punts i els dies jugats.

@@ -8,6 +8,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from portes import obre_bloc
 import silenci  # noqa: F401  (proves sempre en silenci: no han de sonar pels altaveus)
 
 URL = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599").rstrip("/")
@@ -24,9 +25,15 @@ with sync_playwright() as p:
         f = pg.frame_locator(IFR)
         noms = f.locator(".gominola .nom").all_inner_texts()
         assert noms and noms[0] == "KAHOOT", noms
+        # tots els jocs en una pantalla, des de dalt (el Toni, 21 des 2026): sense el ninot i sense nivells (es trien dins de cada joc)
+        assert f.locator(".mascota, .nivells").count() == 0
+        hi_son = set(f.locator("button[data-fa='bloc']").evaluate_all("bs => bs.map(b => b.dataset.arg)"))
+        falten = {"Concurs", "Mates", "Calcul", "Recta", "Golut", "Repte", "Lectura", "Lletres", "Sopa", "Penjat", "Memory", "Colors", "Angles", "Llegir"} - hi_son
+        assert not falten, falten
+        assert f.locator(".gominola").first.bounding_box()["y"] < 80, f.locator(".gominola").first.bounding_box()   # comença a dalt
         pg.screenshot(path=f"{CAP}/portada_{motor}.png")
         # joc encara a la cara d'abans
-        f.locator("button[data-arg='Penjat']").click()
+        obre_bloc(f, "Penjat").click()
         pg.wait_for_selector(".st-key-ctl_home button", timeout=60000); time.sleep(2)
         assert pg.locator(IFR).count() == 0
         pg.screenshot(path=f"{CAP}/penjat_{motor}.png")

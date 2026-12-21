@@ -9,6 +9,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from portes import obre_bloc
 import silenci  # noqa: F401  (proves sempre en silenci: no han de sonar pels altaveus)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599/"
@@ -50,17 +51,17 @@ with sync_playwright() as p:
         prova("portada")
         # un joc obert amb la portada baixada ha de començar a dalt
         dit(-500)
-        f.locator("button[data-arg='Calcul']").evaluate("b => b.click()"); f.locator(".teclat").wait_for(timeout=15000); time.sleep(1)
+        obre_bloc(f, "Calcul").evaluate("b => b.click()"); f.locator(".teclat").wait_for(timeout=15000); time.sleep(1)
         assert f.evaluate("() => document.getElementById('rodet').scrollTop") < 5, "Càlcul no comença a dalt"
         f.locator("button[data-fa='mates_inici']").click(); time.sleep(2)
         dit(-500)
-        f.locator("button[data-arg='Recta']").evaluate("b => b.click()"); f.locator(".recta-svg").wait_for(timeout=15000); time.sleep(1)
+        obre_bloc(f, "Recta").evaluate("b => b.click()"); f.locator(".recta-svg").wait_for(timeout=15000); time.sleep(1)
         assert f.evaluate("() => document.getElementById('rodet').scrollTop") < 5, "Recta no comença a dalt"
         f.locator("button[data-fa='recta_inici']").click(); time.sleep(2)
         f.locator("button[data-arg='Concurs']").click(); time.sleep(2.5); prova("kahoot")
         f.locator("button.nav.inici").first.click(); time.sleep(2)
-        f.locator("button[data-arg='Recta']").click(); f.locator(".recta-svg").wait_for(timeout=15000); time.sleep(1); prova("recta")
+        obre_bloc(f, "Recta").click(); f.locator(".recta-svg").wait_for(timeout=15000); time.sleep(1); prova("recta")
         f.locator("button[data-fa='recta_inici']").click(); time.sleep(2)
-        f.locator("button[data-arg='Mates']").click(); f.locator(".teclat").wait_for(timeout=15000); time.sleep(1); prova("mates")
+        obre_bloc(f, "Mates").click(); f.locator(".teclat").wait_for(timeout=15000); time.sleep(1); prova("mates")
         ctx.browser.close()
 print("NAVEGADOR SCROLL OK")

@@ -17,7 +17,6 @@
   let avisosVistos = 0;
   let M = null;              // partida de mates: {op, cua, actual, escrit, intents, punts, ratxa, pendents}
   let lotDemanat = null;
-  let primerCop = true;
 
   // ---------------------------------------------------------------- protocol de Streamlit
   function envia(tipus, dades) {
@@ -55,7 +54,7 @@
     if (A.partida && pendent && A.partida.id === pendent) {
       pendent = null;
       comencaPartida(A.partida);
-    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia"].indexOf(vista) < 0) {
+    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi"].indexOf(vista) < 0) {
       pinta();
     }
     mostraAvisos();
@@ -113,7 +112,8 @@
     const b = e.target.closest("button[data-fa]"); if (!b) return;
     so("toc");
     const fa = b.dataset.fa, arg = b.dataset.arg;
-    if (fa.indexOf("ang_") === 0 && fa !== "ang_inici" && fa !== "ang_cami") { accio(fa, arg); return; }   // la veu a iOS només surt dins del toc
+    if (fa.indexOf("ang_") === 0 && fa !== "ang_inici" && fa !== "ang_cami") { accio(fa, arg); return; }
+    if (fa.indexOf("lg_") === 0) { accioLg(fa, arg); return; }          // la veu a iOS només surt dins del toc   // la veu a iOS només surt dins del toc
     setTimeout(() => accio(fa, arg), b.classList.contains("resposta") ? 0 : 170);
   });
 
@@ -124,6 +124,7 @@
       else if (JOCS[arg]) { demana("obre", { bloc: arg }); comencaExercicis(arg); }
       else if (arg === "Recta") { demana("obre", { bloc: arg }); comencaRecta(RT ? RT.op : "suma"); }
       else if (arg === "Angles") { demana("obre", { bloc: arg }); obreAngles(); }
+      else if (arg === "Llegir") { demana("obre", { bloc: arg }); pintaLlegir(); }
       else demana("bloc", { bloc: arg });
     } else if (fa === "nivell") {
       A.nivell = arg; demana("nivell", { nivell: arg });
@@ -213,18 +214,13 @@
       `<button data-fa="nivell" data-arg="${esc(n)}" aria-pressed="${n === A.nivell}">${esc(n)}</button>`).join("") + "</div>";
   }
 
+  // PORTADA: tots els jocs en una pantalla, des de dalt de tot (el Toni, 21 des 2026: «subimos las aplicaciones arriba y
+  // quitamos el muñeco»; «todo en una pantalla, que no hay demasiadas por ahora»). El nivell es tria dins de cada joc.
   function pintaInici() {
     const blocs = A.blocs.map((b, i) =>
       `<button class="gominola${b.nou ? " nou" : ""}" style="--c:${COLORS[i % COLORS.length]}" data-fa="bloc" data-arg="${esc(b.id)}">
         <img src="${img(b.img)}" alt=""><span class="nom">${esc(b.nom)}</span><span class="desc">${esc(b.desc)}</span></button>`).join("");
-    $app.innerHTML = `
-      <header class="cap">
-        <img class="mascota${primerCop ? " arriba" : ""}" src="img/mascota.png" alt="El robot de l'Aventura Matemàtica">
-        <p class="bafarada"><b>Hola!</b>A què juguem avui?</p>
-      </header>
-      ${nivells()}
-      <section class="graella" aria-label="Jocs">${blocs}</section>`;
-    primerCop = false;
+    $app.innerHTML = `<section class="graella" aria-label="Jocs">${blocs}</section>`;
   }
 
   function pintaCategories() {
@@ -1188,6 +1184,184 @@
     adalt(); alcada();
     so("festa"); confeti(est === 3 ? 40 : 20);
     L = null;
+  }
+
+  // ================================================================ CONTES PER LLEGIR (lectura en català, 21 des 2026)
+  // El Toni: «de tema de lectura, ¿qué podríamos añadir? cuentos». Aquí LLEGEIX EL NEN: la veu no sona sola; només si
+  // toca una paraula que no sap o el 🔊. Nivells com a l'escola: 1 síl·labes directes, 2 travades i dígrafs, 3 textos llargs.
+  // Botó ABC / abc: en majúscules (lletra de pal, 1r) o en minúscules. Progrés només al dispositiu (am_llegir), sense noms.
+  const CLAU_LG = "am_llegir";
+  let LG = null, LGd = null;
+  function lgCarrega() {
+    if (LGd) return LGd;
+    try { LGd = JSON.parse(localStorage.getItem(CLAU_LG) || "null"); } catch (e) { LGd = null; }
+    if (!LGd || typeof LGd !== "object") LGd = {};
+    LGd.contes = LGd.contes && typeof LGd.contes === "object" ? LGd.contes : {};
+    LGd.toca = LGd.toca && typeof LGd.toca === "object" ? LGd.toca : {};
+    LGd.maj = LGd.maj === true;
+    return LGd;
+  }
+  function lgDesa() { try { localStorage.setItem(CLAU_LG, JSON.stringify(LGd)); } catch (e) { /* mode privat */ } }
+  const fitxerCa = (t) => { const f = window.VEU_CA && window.VEU_CA[clauVeu(t)]; return f ? "veu_ca/" + f + ".mp3" : null; };
+  function parlaCa(text, sel) {
+    if (window.__dit) window.__dit.push(text);
+    callaEn();
+    const f = fitxerCa(text);
+    if (f && AUDIO) {
+      AUDIO.src = f; AUDIO.playbackRate = 1;
+      const pr = AUDIO.play();
+      if (pr && pr.catch) pr.catch((e) => { if ((e && e.name === "AbortError") || AUDIO.getAttribute("src") !== f) return; AUDIO.removeAttribute("src"); parla(text); });
+    } else parla(text);
+    if (sel) iniciaKaraoke(sel, () => text.split(" ").length * 480);
+  }
+  const motsLg = (t) => t.split(" ").map((m) => {
+    const net = m.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    return net ? `<button class="mot" data-fa="lg_mot" data-arg="${esc(net)}">${esc(m)}</button>` : esc(m);
+  }).join(" ");
+  const NIVELLS_LG = { 1: "🌱 Nivell 1 · paraules senzilles", 2: "🌿 Nivell 2 · pl, tr, ny, ll, qu…", 3: "🌳 Nivell 3 · contes més llargs" };
+  function capLlegir(actiu) {
+    const d = lgCarrega();
+    const pest = (id, fa, txt) => `<button class="pestanya" role="tab" aria-selected="${actiu === id}" data-fa="${fa}">${txt}</button>`;
+    return `<nav class="navegacio">${botoInici()}<button class="nav lletra-maj" data-fa="lg_maj" aria-label="Canvia majúscules o minúscules">${d.maj ? "abc" : "ABC"}</button></nav>
+      <div class="barra"><img class="mini" src="${img("llegir")}" alt=""><h1>Contes per llegir</h1></div>
+      <div class="pestanyes dues" role="tablist">${pest("contes", "lg_contes", "📖 Contes")}${pest("toca", "lg_toques", "👆 Llegeix i toca")}</div>`;
+  }
+  function pintaLlegir() {
+    vista = "llegir"; LG = null; callaEn();
+    const d = lgCarrega(), C = window.LLEGIR || [];
+    const nivells = [...new Set(C.map((c) => c.n || 1))].sort();
+    const tapa = (c, i) => { const est = d.contes[c.id];
+      return `<button class="tapa${est ? " fet" : ""}" style="--c:${c.c}" data-fa="lg_conte" data-arg="${i}" aria-label="${esc(c.t)}${est ? ", llegit" : ""}">
+        <span class="tapa-e">${c.e}</span><b class="text-llegir">${esc(c.t)}</b>
+        ${est ? `<span class="estrelles">${"★".repeat(est)}${"☆".repeat(3 - est)}</span>` : ""}</button>`; };
+    $app.innerHTML = `<div class="${d.maj ? "maj" : ""}">${capLlegir("contes")}
+      <p class="ajuda">Tria un conte i llegeix-lo tu. Si una paraula no la saps, toca-la i sonarà.</p>
+      ${nivells.map((n) => `<h2 class="seccio-contes">${NIVELLS_LG[n] || "Nivell " + n}</h2>
+        <div class="prestatge">${C.map((c, i) => (c.n || 1) === n ? tapa(c, i) : "").join("")}</div>`).join("")}</div>`;
+    adalt(); alcada();
+  }
+  function pintaToques() {
+    vista = "llegir"; LG = null; callaEn();
+    const d = lgCarrega(), T = window.LLEGEIX_TOCA || [];
+    const nivells = [...new Set(T.map((t) => t.n || 1))].sort();
+    const colors = { 1: "#12A982", 2: "#2F8FEA", 3: "#7A5AF0" };
+    $app.innerHTML = `<div class="${d.maj ? "maj" : ""}">${capLlegir("toca")}
+      <p class="ajuda">Llegeix la frase i toca el dibuix que hi va bé. Fixa't en cada paraula!</p>
+      <div class="prestatge">${nivells.map((n) => { const est = d.toca[n];
+        return `<button class="tapa joc-tapa" style="--c:${colors[n] || "#E8701F"}" data-fa="lg_toca" data-arg="${n}">
+          <span class="tapa-e">${["", "🐣", "🐥", "🦉"][n] || "📖"}</span><b>Nivell ${n}</b><span class="tapa-ca">${T.filter((t) => (t.n || 1) === n).length > 8 ? 8 : T.filter((t) => (t.n || 1) === n).length} frases</span>
+          ${est ? `<span class="estrelles">${"★".repeat(est)}${"☆".repeat(3 - est)}</span>` : ""}</button>`; }).join("")}</div></div>`;
+    adalt(); alcada();
+  }
+  function comencaLlegir(ci) {
+    const c = (window.LLEGIR || [])[ci]; if (!c) return;
+    const cua = [], punt = (d) => Math.min(c.p.length, Math.ceil((+d || c.p.length) / 3) * 3);
+    for (let k = 0; k < c.p.length; k++) {
+      cua.push({ t: "pagina", p: c.p[k], k, de: c.p.length });
+      if ((k + 1) % 3 === 0 || k + 1 === c.p.length) c.q.filter((q) => punt(q[3]) === k + 1).forEach((q) => cua.push({ t: "pregunta", q, bona: q[1], ops: barreja([q[1]].concat(q[2])) }));
+    }
+    if (c.v) { const [b, dol] = c.v, e = (n) => c.p[n - 1][0]; cua.push({ t: "imatge", frase: c.p[b - 1][1], bona: e(b), ops: barreja([e(b)].concat(dol.map(e))) }); }
+    LG = { tipus: "conte", ci, c, cua, fetes: 0, errors: 0, primers: [], repetits: new Set(), actual: null, bloquejat: false };
+    vista = "llegir_joc"; seguentLg();
+  }
+  function comencaToca(n) {
+    const T = (window.LLEGEIX_TOCA || []).filter((t) => (t.n || 1) === +n); if (!T.length) return;
+    const cua = barreja(T).slice(0, 8).map((t) => ({ t: "imatge", frase: t.f, bona: t.b, ops: barreja([t.b].concat(t.d)) }));
+    LG = { tipus: "toca", n: +n, c: { c: { 1: "#12A982", 2: "#2F8FEA", 3: "#7A5AF0" }[n] || "#E8701F" }, cua, fetes: 0, errors: 0, primers: [], repetits: new Set(), actual: null, bloquejat: false };
+    vista = "llegir_joc"; seguentLg();
+  }
+  function seguentLg() {
+    if (LG.actual && LG.actual.t === "pagina") LG.fetes += 1;
+    LG.actual = LG.cua.shift() || null; LG.bloquejat = false;
+    callaEn();
+    if (!LG.actual) return acabaLg();
+    pintaLg();
+  }
+  function textLg() { const x = LG.actual; return x.t === "pagina" ? x.p[1] : x.t === "pregunta" ? x.q[0] : x.frase; }
+  function pintaLg() {
+    const x = LG.actual, total = LG.fetes + LG.cua.length + 1, c = LG.c;
+    const escolta = `<div class="altaveus"><button class="altaveu" data-fa="lg_escolta" aria-label="Escolta">🔊</button></div>`;
+    let cos = "";
+    if (x.t === "pagina") {
+      const figures = x.p[0].split(" ").filter(Boolean);
+      cos = `<div class="pagina-conte" style="--c:${c.c}">
+          <div class="escena${figures.length >= 4 ? " molts" : ""}" aria-hidden="true">${figures.map((f, i) => `<span class="figura" style="--i:${i}">${f}</span>`).join("")}</div>
+          ${x.k === 0 ? `<p class="titol-conte text-llegir">${esc(c.t)}</p>` : ""}
+          <p class="text-conte text-llegir">${motsLg(x.p[1])}</p>${escolta}
+          <span class="pagina-n">${x.k + 1} / ${x.de}</span></div>
+        <button class="boto continua" data-fa="lg_continua">Continua</button>`;
+    } else if (x.t === "pregunta") {
+      cos = `<p class="consigna">Pregunta</p><div class="pregunta-ang"><span class="pregunta-en text-llegir">${motsLg(x.q[0])}</span>${escolta}</div>
+        <div class="ops-ang">${x.ops.map((o, i) => `<button class="op-ang text text-llegir" data-fa="lg_op" data-arg="${i}">${esc(o)}</button>`).join("")}</div>`;
+    } else {
+      cos = `<p class="consigna">${LG.tipus === "toca" ? "Llegeix i toca el dibuix" : "Llegeix i toca la imatge"}</p>
+        <div class="pregunta-ang"><span class="pregunta-en frase-llegir text-llegir">${motsLg(x.frase)}</span>${escolta}</div>
+        <div class="ops-ang escenes">${x.ops.map((o, i) => `<button class="op-ang escena-op" style="--c:${c.c}" data-fa="lg_op" data-arg="${i}" aria-label="Imatge ${i + 1}">${o.split(" ").filter(Boolean).map((f) => `<span>${f}</span>`).join("")}</button>`).join("")}</div>`;
+    }
+    $app.innerHTML = `<div class="${lgCarrega().maj ? "maj" : ""}">
+      <div class="llico-cap"><button class="tanca" data-fa="lg_surt" aria-label="Surt">✕</button>
+        <div class="progres conte" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LG.fetes}"><i style="width:${Math.round(100 * LG.fetes / total)}%"></i></div></div>
+      <section class="exercici-ang">${cos}</section>
+      <div class="full" id="full" hidden></div></div>`;
+    alcada();
+  }
+  function fullLg(be, text) {
+    const f = document.getElementById("full"); if (!f) return;
+    f.className = "full " + (be ? "si" : "no");
+    f.innerHTML = `<p><b>${be ? "Molt bé!" : "Gairebé!"}</b>${text ? `<span>${text}</span>` : ""}</p>
+      ${be ? "" : `<button class="boto" style="--c:#F2544A" data-fa="lg_continua">Continua</button>`}`;
+    f.hidden = false;
+  }
+  function respostaLg(i) {
+    const x = LG && LG.actual; if (!x || LG.bloquejat || !x.ops) return;
+    LG.bloquejat = true;
+    const be = x.ops[i] === x.bona, botons = document.querySelectorAll(".op-ang");
+    botons.forEach((b, k) => { b.disabled = true; if (x.ops[k] === x.bona) b.classList.add("bona"); });
+    if (!be) botons[i].classList.add("dolenta");
+    if (!LG.repetits.has(x)) LG.primers.push(be);
+    LG.fetes += 1;
+    if (be) { so("si"); fullLg(true, ""); setTimeout(() => { if (LG && LG.actual === x) seguentLg(); }, 1000); }
+    else {
+      so("no"); LG.errors += 1;
+      if (!LG.repetits.has(x)) { const copia = Object.assign({}, x, { ops: barreja(x.ops) }); LG.repetits.add(copia); LG.cua.push(copia); }
+      fullLg(false, x.t === "pregunta" ? `La resposta és: ${esc(x.bona)}` : "Mira el dibuix verd");
+    }
+  }
+  function acabaLg() {
+    const est = LG.errors === 0 ? 3 : LG.errors <= 2 ? 2 : 1, d = lgCarrega();
+    if (LG.tipus === "conte") d.contes[LG.c.id] = Math.max(+d.contes[LG.c.id] || 0, est);
+    else d.toca[LG.n] = Math.max(+d.toca[LG.n] || 0, est);
+    lgDesa();
+    const bones = LG.primers.filter(Boolean).length, tipus = LG.tipus;
+    if (LG.primers.length) demana("resultats", { respostes: LG.primers.slice(0, 20) });
+    vista = "llegir_fi";
+    $app.innerHTML = `
+      <section class="final">
+        <img class="mascota" src="${img("llegir")}" alt="">
+        <h1>${tipus === "conte" ? "Conte llegit!" : "Molt ben llegit!"}</h1>
+        <p class="estrelles-grans" aria-label="${est} estrelles de 3">${"★".repeat(est)}<span>${"☆".repeat(3 - est)}</span></p>
+        <p class="rec">${bones} de ${LG.primers.length} a la primera</p>
+        <button class="boto" style="--c:#12A982" data-fa="${tipus === "conte" ? "lg_contes" : "lg_toques"}">${tipus === "conte" ? "Més contes" : "Més frases"}</button>
+      </section>`;
+    adalt(); alcada();
+    so("festa"); confeti(est === 3 ? 40 : 20);
+    LG = null;
+  }
+  function accioLg(fa, arg) {
+    if (fa === "lg_contes") pintaLlegir();
+    else if (fa === "lg_toques") pintaToques();
+    else if (fa === "lg_conte") { comencaLlegir(+arg); adalt(); }
+    else if (fa === "lg_toca") { comencaToca(+arg); adalt(); }
+    else if (fa === "lg_mot") { if (arg) parlaCa(arg); }
+    else if (fa === "lg_escolta") { if (LG && LG.actual) parlaCa(textLg(), ".text-llegir .mot"); }
+    else if (fa === "lg_continua") { if (LG) seguentLg(); }
+    else if (fa === "lg_op") respostaLg(+arg);
+    else if (fa === "lg_surt") { const t = LG && LG.tipus; LG = null; callaEn(); if (t === "toca") pintaToques(); else pintaLlegir(); }
+    else if (fa === "lg_maj") {
+      const d = lgCarrega(); d.maj = !d.maj; lgDesa();
+      const w = $app.firstElementChild; if (w) w.classList.toggle("maj", d.maj);
+      const b = document.querySelector(".lletra-maj"); if (b) b.textContent = d.maj ? "abc" : "ABC";
+    }
   }
 
   // ---- JOCS d'anglès (21 des 2026). El Toni: «analiza Duolingo Kids… quiero el mejor producto de inglés».

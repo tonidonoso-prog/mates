@@ -8,6 +8,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from portes import obre_bloc
 import silenci  # noqa: F401  (proves sempre en silenci: no han de sonar pels altaveus)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599/?nou=1"
@@ -32,7 +33,7 @@ with sync_playwright() as p:
     print("ordre:", noms[:4])
     assert noms[0] == "KAHOOT", noms
     # CÀLCUL MENTAL: piràmide i amics
-    f.locator("button[data-arg='Calcul']").click(); f.locator(".mates-pregunta").wait_for(timeout=15000); time.sleep(1)
+    obre_bloc(f, "Calcul").click(); f.locator(".mates-pregunta").wait_for(timeout=15000); time.sleep(1)
     f.locator("button[data-fa='op'][data-arg='Piràmide']").click(); f.locator(".piramide").wait_for(timeout=15000)
     pg.screenshot(path=f"{CAP}/calcul_pir_mob.png")
     for d in str(piramide(f)):
@@ -44,7 +45,7 @@ with sync_playwright() as p:
     print("amics:", f.locator(".operacio").inner_text().replace("\n", " "))
     f.locator("button[data-fa='mates_inici']").click(); time.sleep(1.5)
     # REPTE sencer, sempre malament (2 intents), fins a l'informe
-    f.locator("button[data-arg='Repte']").click(); f.locator(".mates-pregunta").wait_for(timeout=15000); time.sleep(1.5)
+    obre_bloc(f, "Repte").click(); f.locator(".mates-pregunta").wait_for(timeout=15000); time.sleep(1.5)
     for k in range(10):
         for _ in range(2):
             f.locator(".tecla[data-arg='0']").click(); f.locator(".tecla.ok").click(); time.sleep(0.4)

@@ -9,6 +9,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from portes import obre_bloc
 import silenci  # noqa: F401  (proves sempre en silenci: no han de sonar pels altaveus)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599/?nou=1"
@@ -42,7 +43,7 @@ with sync_playwright() as p:
         pg.goto(URL); time.sleep(8)
         f = pg.frame_locator("iframe[title='app.aventura']")
         assert f.locator("button.nou[data-arg='Recta']").count() == 1
-        f.locator("button[data-arg='Recta']").click(); f.locator(".recta-svg").wait_for(timeout=10000); time.sleep(0.6)
+        obre_bloc(f, "Recta").click(); f.locator(".recta-svg").wait_for(timeout=10000); time.sleep(0.6)
         a, op, b_, salts, pts = llegeix(f)
         print(tag, "suma:", a, op, b_, "salts", salts, "parades", pts)
         pg.screenshot(path=f"{CAP}/recta_{tag}.png")

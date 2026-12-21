@@ -671,7 +671,7 @@ CONCURS_N = 10                                            # preguntes per partid
 CONCURS_SEGONS = {"Fàcil": 25, "Normal": 20, "Difícil": 15}
 CONCURS_PAUSA = 2.5           # segons que es veu si l'ha encertada abans de la seguent
 # blocs nous: a la portada surten daurats i amb "NOU!" fins a aquesta data
-NOU_FINS = {"Concurs": datetime.date(2026, 12, 15), "Recta": datetime.date(2026, 12, 24), "Angles": datetime.date(2027, 1, 31)}
+NOU_FINS = {"Concurs": datetime.date(2026, 12, 15), "Recta": datetime.date(2026, 12, 24), "Angles": datetime.date(2027, 1, 31), "Llegir": datetime.date(2027, 2, 15)}
 
 
 def _opcions_numeriques(ans):
@@ -2490,7 +2490,8 @@ def compta_obertura(block):
 
 # Jocs que nomes existeixen a la cara nova (24 nov 2026: la recta numerica, com a l'escola)
 BLOCS_NOUS = [("📏", "RECTA NUMÈRICA", "Recta", "Suma i resta fent salts de 10"),
-              ("🦜", "ANGLÈS", "Angles", "Paraules i frases en anglès, pas a pas")]   # nomes a la cara nova (20 des 2026)
+              ("🦜", "ANGLÈS", "Angles", "Paraules i frases en anglès, pas a pas"),
+              ("📚", "CONTES PER LLEGIR", "Llegir", "Llegeix tu el conte i respon")]   # lectura en català (21 des 2026)   # nomes a la cara nova (20 des 2026)
 
 
 def blocs_ordenats(amb_nous=False):
@@ -3323,7 +3324,7 @@ cg_entra_per_url()          # si s'ha obert amb el QR d'una sala (?sala=<PIN>), 
 _AVENTURA = components.declare_component("aventura", path=str(BASE_DIR / "web" / "juego"))
 IMG_BLOC = {"Mates": "mates", "Calcul": "calcul", "Lectura": "lectura", "Lletres": "lletres", "Sopa": "sopa",
             "Memory": "memory", "Penjat": "penjat", "Colors": "colors", "Golut": "golut", "Concurs": "concurs",
-            "Repte": "repte", "Recta": "recta", "Angles": "angles"}
+            "Repte": "repte", "Recta": "recta", "Angles": "angles", "Llegir": "llegir"}
 
 
 # Una frase per a cada tipus de calcul mental: sense ella la piramide no l'entenia ningu (24 nov 2026, el Toni)
