@@ -1,7 +1,7 @@
 """ESCOLTA els MP3 gravats i diu què s'hi entén (reconeixement de veu local, faster-whisper; res no surt de l'ordinador).
 Que el fitxer existeixi no vol dir que digui la paraula: el 21 des 2026 «bed» era un balbuceig de 2 segons i cap prova ho veia.
 
-    python3 eines/escolta_veu.py [ca] [model]      (model per defecte: medium)
+    python3 eines/escolta_veu.py [ca] [curtes] [model]      (model per defecte: medium)
 
 Una paraula sola és difícil fins i tot per al reconeixedor, i per això l'escolta de dues maneres: sola i repetida tres cops.
 Dona per bona la que s'entén en alguna de les dues; la resta surt a la llista per escoltar-la o regravar-la.
@@ -20,9 +20,12 @@ from faster_whisper.audio import decode_audio
 
 os.nice(15)          # 2 fils i prioritat baixa: amb 8 fils va saturar el Mac del Toni gairebé 3 hores (21 des 2026)
 CA = "ca" in sys.argv[1:]
-MODEL = next((a for a in sys.argv[1:] if a != "ca"), "medium")
+CURTES = "curtes" in sys.argv[1:]          # només paraules i expressions de fins a 3 mots (les que balbucejaven)
+MODEL = next((a for a in sys.argv[1:] if a not in ("ca", "curtes")), "medium")
 ARREL = pathlib.Path(__file__).resolve().parent.parent / "web" / "juego" / ("veu_ca" if CA else "veu")
 mapa = json.loads(re.search(r"window\.\w+ = (\{.*\});", (ARREL / "veu.js").read_text(), re.S).group(1))
+if CURTES:
+    mapa = {k: v for k, v in mapa.items() if len(k.split()) <= 3}
 m = WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=2)
 NUM = {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten"}
 
@@ -38,7 +41,9 @@ def sent(au):
 
 
 dub, llargs = [], []
-for k, nom in mapa.items():
+for i, (k, nom) in enumerate(mapa.items(), 1):
+    if i % 50 == 0:
+        print(f"... {i} de {len(mapa)}", flush=True)
     au = decode_audio(str(ARREL / f"{nom}.mp3"))
     d, vol, un = len(au) / 16000, net(k), len(k.split()) <= 3
     t = sent(au)
