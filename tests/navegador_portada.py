@@ -28,7 +28,7 @@ with sync_playwright() as p:
         # tots els jocs en una pantalla, des de dalt (el Toni, 21 des 2026): sense el ninot i sense nivells (es trien dins de cada joc)
         assert f.locator(".mascota, .nivells").count() == 0
         hi_son = set(f.locator("button[data-fa='bloc']").evaluate_all("bs => bs.map(b => b.dataset.arg)"))
-        falten = {"Concurs", "Mates", "Calcul", "Recta", "Golut", "Repte", "Lectura", "Lletres", "Sopa", "Penjat", "Memory", "Colors", "Angles", "Llegir"} - hi_son
+        falten = {"Concurs", "Mates", "Calcul", "Recta", "Golut", "Repte", "Lectura", "Lletres", "Sopa", "Penjat", "Memory", "Colors", "Angles", "Llegir", "Robot", "Sudoku"} - hi_son
         assert not falten, falten
         assert f.locator(".gominola").first.bounding_box()["y"] < 80, f.locator(".gominola").first.bounding_box()   # comença a dalt
         pg.screenshot(path=f"{CAP}/portada_{motor}.png")

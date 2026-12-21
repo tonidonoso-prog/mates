@@ -54,7 +54,7 @@
     if (A.partida && pendent && A.partida.id === pendent) {
       pendent = null;
       comencaPartida(A.partida);
-    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi"].indexOf(vista) < 0) {
+    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi", "robot", "robot_fi", "sudoku", "sudoku_fi"].indexOf(vista) < 0) {
       pinta();
     }
     mostraAvisos();
@@ -119,17 +119,22 @@
 
   // ---------------------------------------------------------------- accions
   function accio(fa, arg) {
+    if (/^(rb_|sd_)/.test(fa) || fa === "joc_inici") return accioLogica(fa, arg);
     if (fa === "bloc") {
       if (arg === "Concurs") { demana("obre", { bloc: arg }); vista = "categories"; pinta(); }
       else if (JOCS[arg]) { demana("obre", { bloc: arg }); comencaExercicis(arg); }
       else if (arg === "Recta") { demana("obre", { bloc: arg }); comencaRecta(RT ? RT.op : "suma"); }
       else if (arg === "Angles") { demana("obre", { bloc: arg }); obreAngles(); }
       else if (arg === "Llegir") { demana("obre", { bloc: arg }); pintaLlegir(); }
+      else if (arg === "Robot") { demana("obre", { bloc: arg }); comencaRobot(); }
+      else if (arg === "Sudoku") { demana("obre", { bloc: arg }); comencaSudoku(); }
       else demana("bloc", { bloc: arg });
     } else if (fa === "nivell") {
       A.nivell = arg; demana("nivell", { nivell: arg });
       if (vista === "mates") comencaExercicis(M.joc, M.op);
       else if (vista === "recta") comencaRecta(RT.op);
+      else if (vista === "robot") comencaRobot();
+      else if (vista === "sudoku") comencaSudoku();
       else pinta();
     }
     else if (fa === "op") comencaExercicis(M.joc, arg);
@@ -1184,6 +1189,245 @@
     adalt(); alcada();
     so("festa"); confeti(est === 3 ? 40 : 20);
     L = null;
+  }
+
+  // ================================================================ JOCS DE PENSAR (21 des 2026)
+  // El Toni: «Robot programador me gusta» i «sudoku me gusta también para niños». Jocs propis; el nivell es tria a dins.
+
+  // ---- ROBOT PROGRAMADOR: el nen fa el programa amb fletxes (amunt, avall, esquerra, dreta) i després el robot l'executa.
+  // Fàcil 5x5 i camins curts; Normal 6x6; Difícil 7x7 i abans d'arribar a l'estrella ha d'agafar la poma.
+  // 5 taulers per partida; estrelles segons els intents. Sempre té solució (es comprova amb un camí mínim, BFS).
+  const RB_CFG = { "Fàcil": { n: 5, obst: 3, min: 3, max: 5, poma: false }, "Normal": { n: 6, obst: 7, min: 5, max: 8, poma: false },
+    "Difícil": { n: 7, obst: 11, min: 7, max: 12, poma: true } };
+  const RB_DIRS = { esquerra: [-1, 0, "←", "Esquerra"], amunt: [0, -1, "↑", "Amunt"], avall: [0, 1, "↓", "Avall"], dreta: [1, 0, "→", "Dreta"] };
+  const RB_RONDES = 5, RB_MAX = 16;
+  let RB = null;
+  function rbDist(n, obst, a, b) {
+    const k = (p) => p.y * n + p.x, vist = new Map([[k(a), 0]]), cua = [a];
+    while (cua.length) {
+      const p = cua.shift(), d = vist.get(k(p));
+      if (p.x === b.x && p.y === b.y) return d;
+      for (const [dx, dy] of Object.values(RB_DIRS)) {
+        const q = { x: p.x + dx, y: p.y + dy };
+        if (q.x < 0 || q.y < 0 || q.x >= n || q.y >= n || obst.has(k(q)) || vist.has(k(q))) continue;
+        vist.set(k(q), d + 1); cua.push(q);
+      }
+    }
+    return Infinity;
+  }
+  function genRobot(nivell) {
+    const c = RB_CFG[nivell] || RB_CFG["Fàcil"], n = c.n, r = () => Math.floor(Math.random() * n);
+    for (let t = 0; t < 2000; t++) {
+      const inici = { x: r(), y: r() }, estrella = { x: r(), y: r() }, poma = c.poma ? { x: r(), y: r() } : null;
+      const k = (p) => p.y * n + p.x, ocupades = new Set([k(inici), k(estrella)].concat(poma ? [k(poma)] : []));
+      if (ocupades.size < (poma ? 3 : 2)) continue;
+      const obst = new Set();
+      while (obst.size < c.obst) { const o = r() * n + r(); if (!ocupades.has(o)) obst.add(o); }
+      const d = poma ? rbDist(n, obst, inici, poma) + rbDist(n, obst, poma, estrella) : rbDist(n, obst, inici, estrella);
+      if (d < c.min || d > c.max) continue;
+      if (inici.x === estrella.x || inici.y === estrella.y) { if (nivell !== "Fàcil" && !poma) continue; }   // que calgui girar
+      return { n, inici, estrella, poma, obst, minim: d, arbres: [...obst].map(() => ["🌳", "🌲", "🌵"][Math.floor(Math.random() * 3)]) };
+    }
+    return null;
+  }
+  function comencaRobot() {
+    enviaJoc();
+    RB = { ronda: 0, estrelles: [], pendents: [] };
+    vista = "robot"; nouTaulerRobot(); adalt();
+  }
+  function nouTaulerRobot() {
+    RB.ronda += 1; RB.t = genRobot(A.nivell); RB.prog = []; RB.pos = Object.assign({}, RB.t.inici);
+    RB.poma = false; RB.corrent = false; RB.intents = 0; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set();
+    pintaRobot();
+  }
+  function pintaRobot(missatge) {
+    const t = RB.t, n = t.n, k = (x, y) => y * n + x;
+    const arbres = [...t.obst];
+    let cel = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let c = "";
+      const i = arbres.indexOf(k(x, y));
+      if (RB.pos.x === x && RB.pos.y === y) c = `<span class="rb-robot${RB.xoc >= 0 ? " xoca" : ""}">🤖</span>`;
+      else if (i >= 0) c = t.arbres[i];
+      else if (t.estrella.x === x && t.estrella.y === y) c = "⭐";
+      else if (t.poma && !RB.poma && t.poma.x === x && t.poma.y === y) c = "🍎";
+      cel += `<div class="rb-cel${RB.rastre.has(k(x, y)) ? " pas" : ""}${i >= 0 ? " arbre" : ""}">${c}</div>`;
+    }
+    const prog = RB.prog.map((d, j) => `<span class="rb-ordre${j === RB.pas ? " ara" : ""}${j === RB.xoc ? " mal" : ""}">${RB_DIRS[d][2]}</span>`).join("")
+      || `<span class="rb-buit">Toca les fletxes per fer el camí</span>`;
+    const fletxa = (d) => `<button class="rb-fletxa rb-${d}" data-fa="rb_dir" data-arg="${d}" ${RB.corrent ? "disabled" : ""}>
+      <span aria-hidden="true">${RB_DIRS[d][2]}</span><small>${RB_DIRS[d][3]}</small></button>`;
+    $app.innerHTML = `
+      <nav class="navegacio">${botoInici("joc_inici")}</nav>
+      <div class="barra"><img class="mini" src="${img("robot")}" alt=""><h1>Robot programador</h1>
+        <span class="xips"><span class="xip">${RB.ronda} / ${RB_RONDES}</span></span></div>
+      ${nivells()}
+      <p class="consigna rb-consigna">${missatge || (t.poma ? "Porta el robot a la ⭐, però abans ha d'agafar la 🍎!" : "Porta el robot fins a l'estrella ⭐. Fes el camí amb les fletxes i prem Endavant!")}</p>
+      <div class="rb-tauler" style="--n:${n}">${cel}</div>
+      <div class="rb-programa" aria-label="Programa"><div class="rb-ordres">${prog}</div>
+        <button class="rb-esborra" data-fa="rb_esborra" aria-label="Esborra l'última fletxa" ${RB.corrent || !RB.prog.length ? "disabled" : ""}>⌫</button></div>
+      <div class="rb-controls">
+        <div class="rb-creu">${fletxa("esquerra")}${fletxa("amunt")}${fletxa("avall")}${fletxa("dreta")}
+          <button class="rb-fletxa rb-corre" data-fa="rb_corre" ${RB.corrent || !RB.prog.length ? "disabled" : ""}><span aria-hidden="true">▶</span><small>Endavant!</small></button></div>
+      </div>`;
+    alcada();
+  }
+  function correRobot() {
+    if (RB.corrent || !RB.prog.length) return;
+    const t = RB.t, n = t.n, k = (p) => p.y * n + p.x;
+    RB.corrent = true; RB.intents += 1; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set([k(t.inici)]);
+    pintaRobot("El robot segueix el teu programa…");
+    let i = 0;
+    const torna = (msg) => setTimeout(() => { if (!RB || vista !== "robot") return;
+      RB.corrent = false; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set(); pintaRobot(msg); }, 1300);
+    const pas = () => {
+      if (!RB || vista !== "robot") return;
+      if (i >= RB.prog.length) {
+        const arriba = RB.pos.x === t.estrella.x && RB.pos.y === t.estrella.y;
+        if (arriba && (!t.poma || RB.poma)) return guanyaRobot();
+        so("no");
+        return torna(arriba ? "Has arribat, però falta agafar la 🍎! Canvia el programa." : "El robot no ha arribat a l'estrella. Afegeix o canvia fletxes!");
+      }
+      const [dx, dy] = RB_DIRS[RB.prog[i]], q = { x: RB.pos.x + dx, y: RB.pos.y + dy };
+      RB.pas = i;
+      if (q.x < 0 || q.y < 0 || q.x >= n || q.y >= n || t.obst.has(k(q))) {
+        RB.xoc = i; so("no"); pintaRobot(q.x < 0 || q.y < 0 || q.x >= n || q.y >= n ? "Ups! El robot surt del tauler. Mira la fletxa vermella." : "Ups! Un arbre! Mira la fletxa vermella.");
+        return torna("Prova-ho una altra vegada. Pots esborrar fletxes amb ⌫.");
+      }
+      RB.pos = q; RB.rastre.add(k(q));
+      if (t.poma && q.x === t.poma.x && q.y === t.poma.y) RB.poma = true;
+      so("toc"); pintaRobot("El robot segueix el teu programa…");
+      i += 1; setTimeout(pas, 480);
+    };
+    setTimeout(pas, 400);
+  }
+  function guanyaRobot() {
+    const est = RB.intents === 1 ? 3 : RB.intents === 2 ? 2 : 1;
+    RB.estrelles.push(est); RB.pendents.push(RB.intents === 1); RB.corrent = true;
+    so("si"); pintaRobot(`Molt bé! ${"⭐".repeat(est)}`);
+    setTimeout(() => { if (!RB || vista !== "robot") return; if (RB.ronda >= RB_RONDES) fiJocLogica("robot"); else nouTaulerRobot(); }, 1500);
+  }
+
+  // ---- SUDOKU per a nens: dibuixos en lloc de números. Fàcil 4x4 amb moltes pistes, Normal 4x4 amb poques,
+  // Difícil 6x6 (quadres de 2x3). Sempre amb UNA sola solució. En tocar una casella s'il·luminen la fila, la columna i el
+  // quadre (així s'entén la regla). Si el dibuix no hi va, diu per què. 3 sudokus per partida.
+  const SD_CFG = { "Fàcil": { n: 4, pistes: 10 }, "Normal": { n: 4, pistes: 6 }, "Difícil": { n: 6, pistes: 18 } };
+  const SD_DIB = { 4: ["🍎", "🍌", "🍇", "🍊"], 6: ["🐶", "🐱", "🐸", "🐷", "🐰", "🐭"] };
+  const SD_RONDES = 3;
+  let SD = null;
+  const sdCaixa = (n) => n === 6 ? [2, 3] : [2, 2];          // [files, columnes] de cada quadre
+  function sdSolucions(g, n, limit) {
+    const [bh, bw] = sdCaixa(n), i = g.indexOf(-1);
+    if (i < 0) return 1;
+    const r = Math.floor(i / n), c = i % n, br = r - r % bh, bc = c - c % bw;
+    let tot = 0;
+    for (let v = 0; v < n && tot < limit; v++) {
+      let ok = true;
+      for (let j = 0; j < n && ok; j++) if (g[r * n + j] === v || g[j * n + c] === v) ok = false;
+      for (let y = br; y < br + bh && ok; y++) for (let x = bc; x < bc + bw && ok; x++) if (g[y * n + x] === v) ok = false;
+      if (!ok) continue;
+      g[i] = v; tot += sdSolucions(g, n, limit - tot); g[i] = -1;
+    }
+    return tot;
+  }
+  function genSudoku(nivell) {
+    const c = SD_CFG[nivell] || SD_CFG["Fàcil"], n = c.n, [bh, bw] = sdCaixa(n);
+    const perm = (m) => barreja([...Array(m).keys()]);
+    // graella vàlida de base i barrejada: files dins de cada banda, bandes, columnes dins de cada pila, piles i dibuixos
+    const files = [].concat(...perm(n / bh).map((b) => perm(bh).map((f) => b * bh + f)));
+    const cols = [].concat(...perm(n / bw).map((p) => perm(bw).map((x) => p * bw + x)));
+    const sims = perm(n), base = (r, cc) => (bw * (r % bh) + Math.floor(r / bh) + cc) % n;
+    const sol = [];
+    for (let r = 0; r < n; r++) for (let cc = 0; cc < n; cc++) sol.push(sims[base(files[r], cols[cc])]);
+    const g = sol.slice();
+    for (const i of barreja([...Array(n * n).keys()])) {
+      if (g.filter((v) => v >= 0).length <= c.pistes) break;
+      const v = g[i]; g[i] = -1;
+      if (sdSolucions(g.slice(), n, 2) !== 1) g[i] = v;
+    }
+    return { n, sol, g, fixes: g.map((v) => v >= 0) };
+  }
+  function comencaSudoku() {
+    enviaJoc();
+    SD = { ronda: 0, estrelles: [], pendents: [] };
+    vista = "sudoku"; nouSudoku(); adalt();
+  }
+  function nouSudoku() { SD.ronda += 1; SD.s = genSudoku(A.nivell); SD.sel = SD.s.g.indexOf(-1); SD.errors = 0; SD.mal = -1; pintaSudoku(); }
+  function pintaSudoku(missatge) {
+    const s = SD.s, n = s.n, [bh, bw] = sdCaixa(n), dib = SD_DIB[n];
+    const zona = (i) => { if (SD.sel < 0) return false;
+      const r = Math.floor(i / n), c = i % n, sr = Math.floor(SD.sel / n), sc = SD.sel % n;
+      return r === sr || c === sc || (Math.floor(r / bh) === Math.floor(sr / bh) && Math.floor(c / bw) === Math.floor(sc / bw)); };
+    const cel = s.g.map((v, i) => {
+      const r = Math.floor(i / n), c = i % n;
+      const cls = ["sd-cel", s.fixes[i] ? "fixa" : v >= 0 ? "posada" : "buida", i === SD.sel ? "sel" : zona(i) ? "zona" : "", i === SD.mal ? "mal" : "",
+        (c + 1) % bw === 0 && c < n - 1 ? "dreta" : "", (r + 1) % bh === 0 && r < n - 1 ? "baix" : ""].filter(Boolean).join(" ");
+      return s.fixes[i] || v >= 0 ? `<div class="${cls}">${dib[v]}</div>`
+        : `<button class="${cls}" data-fa="sd_cel" data-arg="${i}" aria-label="Casella buida, fila ${r + 1}, columna ${c + 1}"></button>`;
+    }).join("");
+    $app.innerHTML = `
+      <nav class="navegacio">${botoInici("joc_inici")}</nav>
+      <div class="barra"><img class="mini" src="${img("sudoku")}" alt=""><h1>Sudoku</h1>
+        <span class="xips"><span class="xip">${SD.ronda} / ${SD_RONDES}</span></span></div>
+      ${nivells()}
+      <p class="consigna sd-consigna">${missatge || "Cada dibuix només una vegada a cada fila, a cada columna i a cada quadre."}</p>
+      <div class="sd-tauler" style="--n:${n}">${cel}</div>
+      <div class="sd-paleta" style="--n:${n}">${dib.map((d, v) => `<button class="sd-dib" data-fa="sd_dib" data-arg="${v}" aria-label="Posa ${d}">${d}</button>`).join("")}</div>`;
+    alcada();
+  }
+  function posaSudoku(v) {
+    const s = SD.s, n = s.n, i = SD.sel; if (i < 0 || s.g[i] >= 0) return pintaSudoku("Primer toca una casella buida.");
+    if (s.sol[i] === v) {
+      s.g[i] = v; SD.mal = -1; so("si");
+      if (s.g.indexOf(-1) < 0) {
+        const est = SD.errors === 0 ? 3 : SD.errors <= 2 ? 2 : 1;
+        SD.estrelles.push(est); SD.pendents.push(SD.errors === 0); SD.sel = -1;
+        pintaSudoku(`Sudoku acabat! ${"⭐".repeat(est)}`);
+        setTimeout(() => { if (!SD || vista !== "sudoku") return; if (SD.ronda >= SD_RONDES) fiJocLogica("sudoku"); else nouSudoku(); }, 1600);
+        return;
+      }
+      SD.sel = s.g.indexOf(-1, i + 1) >= 0 ? s.g.indexOf(-1, i + 1) : s.g.indexOf(-1);
+      return pintaSudoku();
+    }
+    SD.errors += 1; SD.mal = i; so("no");
+    const [bh, bw] = sdCaixa(n), r = Math.floor(i / n), c = i % n, d = SD_DIB[n][v];
+    let per = "Aquí no hi va. Mira bé la fila, la columna i el quadre.";
+    if ([...Array(n).keys()].some((j) => s.g[r * n + j] === v)) per = `Ja hi ha un ${d} en aquesta fila.`;
+    else if ([...Array(n).keys()].some((j) => s.g[j * n + c] === v)) per = `Ja hi ha un ${d} en aquesta columna.`;
+    else { const br = r - r % bh, bc = c - c % bw; for (let y = br; y < br + bh; y++) for (let x = bc; x < bc + bw; x++) if (s.g[y * n + x] === v) per = `Ja hi ha un ${d} en aquest quadre.`; }
+    pintaSudoku(per);
+  }
+
+  // ---- final comú i resultats (van al progrés de la classe com la resta de jocs, sense noms)
+  function enviaJoc() {
+    for (const J of [RB, SD]) if (J && J.pendents && J.pendents.length) { demana("resultats", { respostes: J.pendents.slice(0, 20) }); J.pendents = []; }
+  }
+  function fiJocLogica(quin) {
+    const J = quin === "robot" ? RB : SD, est = J.estrelles.reduce((a, b) => a + b, 0), max = J.estrelles.length * 3;
+    enviaJoc();
+    vista = quin + "_fi";
+    $app.innerHTML = `
+      <section class="final">
+        <img class="mascota" src="${img(quin)}" alt="">
+        <h1>${quin === "robot" ? "Missió complerta!" : "Sudokus acabats!"}</h1>
+        <p class="estrelles-grans" aria-label="${est} estrelles de ${max}">⭐ ${est} <span>/ ${max}</span></p>
+        <p class="rec">${J.estrelles.filter((e) => e === 3).length} de ${J.estrelles.length} ${quin === "robot" ? "a la primera" : "sense cap error"}</p>
+        <div class="botons-final">
+          <button class="boto" style="--c:#7A5AF0" data-fa="${quin === "robot" ? "rb_nou" : "sd_nou"}">Una altra!</button>
+          <button class="boto secundari" data-fa="joc_inici">Inici</button></div>
+      </section>`;
+    adalt(); alcada();
+    so("festa"); confeti(est === max ? 40 : 20);
+  }
+  function accioLogica(fa, arg) {
+    if (fa === "rb_dir") { if (RB && !RB.corrent && RB.prog.length < RB_MAX && RB_DIRS[arg]) { RB.prog.push(arg); RB.xoc = -1; so("toc"); pintaRobot(); } }
+    else if (fa === "rb_esborra") { if (RB && !RB.corrent) { RB.prog.pop(); RB.xoc = -1; pintaRobot(); } }
+    else if (fa === "rb_corre") correRobot();
+    else if (fa === "rb_nou") comencaRobot();
+    else if (fa === "sd_cel") { if (SD) { SD.sel = +arg; SD.mal = -1; pintaSudoku(); } }
+    else if (fa === "sd_dib") { if (SD) posaSudoku(+arg); }
+    else if (fa === "sd_nou") comencaSudoku();
+    else if (fa === "joc_inici") { enviaJoc(); RB = null; SD = null; vista = "inici"; pinta(); }
   }
 
   // ================================================================ CONTES PER LLEGIR (lectura en català, 21 des 2026)
