@@ -521,3 +521,6 @@ main#app > .targeta-nova, main#app > .boto { display: grid; margin: 12px auto; }
 .pestanyes.dues { grid-template-columns: 1fr 1fr; }
 .ops-ang.escenes .op-ang.escena-op { flex-wrap: nowrap; }
 .ops-ang.escenes .op-ang.escena-op span { font-size: clamp(1.9rem, 10vw, 3.2rem); }
+
+/* xip ⭐ · 🦄 d'Anglès: es toca (obre l'àlbum), així que ha de fer com a mínim 44 px d'alt (verificador 21 des 2026) */
+.barra button.xip { min-height: 44px; display: inline-flex; align-items: center; }

@@ -7,11 +7,18 @@ from playwright.sync_api import Browser, BrowserType
 JS = """(() => {
   const P = HTMLMediaElement.prototype, pl = P.play;
   P.play = function () { this.muted = true; this.volume = 0; return pl.call(this); };
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (AC) {
-    const Mut = function () { const c = new AC(); const g = c.createGain(); g.gain.value = 0; g.connect(c.destination);
-      Object.defineProperty(c, "destination", { get: () => g }); return c; };
-    window.AudioContext = Mut; window.webkitAudioContext = Mut;
+  // Web Audio: tot el que es connecta als altaveus passa abans per un volum 0. Es fa a connect() i no canviant
+  // AudioContext ni destination (a WebKit, destination no es pot redefinir i el joc petava sense dir-ho; verificador 21 des).
+  if (window.AudioNode && window.AudioDestinationNode) {
+    const con = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (dest, ...r) {
+      if (dest instanceof AudioDestinationNode) {
+        const ctx = this.context;
+        if (!ctx.__mut) { ctx.__mut = ctx.createGain(); ctx.__mut.gain.value = 0; con.call(ctx.__mut, dest); }
+        return con.call(this, ctx.__mut, ...r);
+      }
+      return con.call(this, dest, ...r);
+    };
   }
   try { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; } catch (e) {}
 })();"""
