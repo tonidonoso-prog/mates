@@ -3,7 +3,7 @@ mentre el robot corre o en acabar un sudoku, i doble toc a «Continua». Llegeix
 
     python3 tests/navegador_regressio.py [url]
 """
-import sys, time
+import re, sys, time
 from pathlib import Path
 T = str(Path(__file__).resolve().parent)
 sys.path.insert(0, T)
@@ -69,5 +69,43 @@ with sync_playwright() as p:
     p1 = f.locator(".pagina-n").inner_text() if f.locator(".pagina-n").count() else "(no pàgina)"
     if p0.split("/")[0].strip() != "1" or p1.split("/")[0].strip() != "2": mal(f"doble toc: {p0} -> {p1}")
     else: print("4 doble toc a Continua: OK", p0, "->", p1)
+    nav.close()
+
+    # ---- repàs del 21 des 2026 (nit): Mates, teclat físic, nivell ja triat i micròfon
+    nav = p.chromium.launch(); pg = nav.new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("""window.__obertes = 0; window.__aturades = 0;
+        if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => new Promise((ok) => setTimeout(() => { window.__obertes++;
+            ok({ getTracks: () => [{ stop: () => { window.__aturades++; } }] }); }, 1200));""")
+    pg.goto(URL); f = pg.wait_for_selector(IFR, timeout=120000).content_frame(); f.locator(".gominola").first.wait_for(timeout=60000); time.sleep(4)
+    def resultat():
+        f.locator(".operacio").wait_for(timeout=30000); time.sleep(0.4)
+        x, o, y = re.search(r"(\d+)\s*([+−×])\s*(\d+)", f.locator(".operacio").inner_text()).groups()
+        return {"+": int(x) + int(y), "−": int(x) - int(y), "×": int(x) * int(y)}[o]
+    obre_bloc(f, "Mates").click()
+    for d in str(resultat()): f.locator(f"button[data-fa='tecla'][data-arg='{d}']").click(); time.sleep(0.25)
+    f.locator("button[data-fa='tecla'][data-arg='ok']").click(); time.sleep(0.4)
+    f.locator("button[data-fa='mates_inici']").click(); time.sleep(3)
+    if f.locator(".graella").count() != 1: mal("Mates torna després d'Inici")
+    else: print("5 mates + Inici: OK")
+    obre_bloc(f, "Mates").click(); dolenta = int(str(resultat())[0]) % 9 + 1
+    f.locator(f"button[data-fa='tecla'][data-arg='{dolenta}']").click(); time.sleep(0.4); pg.keyboard.press("Enter"); time.sleep(0.6)
+    if f.locator("#escrit").inner_text().strip() != "?": mal("Enter torna a escriure la xifra")
+    else: print("6 Enter del teclat: OK")
+    f.locator("button[data-fa='mates_inici']").click(); time.sleep(1.5)
+    obre_bloc(f, "Robot").click(); time.sleep(1.2)
+    f.locator("button[data-fa='rb_dir']").first.click(); time.sleep(0.4)
+    f.locator(".nivells button[aria-pressed='true']").click(); time.sleep(0.6)
+    if f.locator(".rb-ordre").count() != 1: mal("tocar el nivell ja triat esborra la partida")
+    else: print("7 nivell ja triat: OK")
+    f.locator("button[data-fa='joc_inici']").first.click(); time.sleep(1.2)
+    obre_bloc(f, "Angles").click(); time.sleep(1.2)
+    f.locator(".tria-angles button[data-fa='ang_jocs']").click(); time.sleep(0.8)
+    f.locator("button[data-fa='ang_joc'][data-arg='say']").click(); time.sleep(0.8)
+    f.locator("button[data-fa='ang_grava']").click(); time.sleep(0.3)
+    f.locator("button.tanca[data-fa='ang_jocs']").click(); time.sleep(2)      # surt mentre el mòbil demana permís
+    mic = f.evaluate("() => [window.__obertes, window.__aturades]")
+    if mic != [1, 1] or f.locator(".joc-tapa").count() != 8: mal(f"el micròfon es queda obert en sortir: {mic}")
+    else: print("8 micròfon apagat en sortir: OK")
     print("errors JS:", errs); nav.close()
 print("REGRESSIO OK" if ok and not errs else "REGRESSIO FALLA")

@@ -48,14 +48,16 @@
       lotDemanat = null;
       if (M && A.lot.joc === M.joc && A.lot.op === M.op && A.lot.nivell === A.nivell) {
         M.cua = M.cua.concat(A.lot.problemes);
-        if (!M.actual) { seguentMates(); return; }
+        if (!M.actual && vista === "mates") { seguentMates(); return; }
       }
     }
     if (A.partida && pendent && A.partida.id === pendent) {
       pendent = null;
       comencaPartida(A.partida);
     } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi", "robot", "robot_fi", "sudoku", "sudoku_fi"].indexOf(vista) < 0) {
+      const r = document.getElementById("rodet"), y = r ? r.scrollTop : 0;
       pinta();
+      if (r) r.scrollTop = y;            // la mateixa pantalla refrescada: no ha de saltar a dalt
     }
     mostraAvisos();
   });
@@ -105,7 +107,8 @@
   }, true));
   document.addEventListener("keydown", (e) => {
     const t = /^[0-9]$/.test(e.key) ? e.key : e.key === "Backspace" ? "esborra" : e.key === "Enter" ? "ok" : null;
-    if (!t) return;
+    if (!t || (vista !== "mates" && vista !== "recta")) return;
+    e.preventDefault();           // si no, Enter també premia el botó que tenia el focus i escrivia la xifra un altre cop
     if (vista === "mates") tecla(t); else if (vista === "recta") teclaRecta(t);
   });
   // Doble toc: després de «Continua» o de respondre, la pantalla nova surt al mateix lloc i el 2n toc d'un doble clic
@@ -138,6 +141,7 @@
       else if (arg === "Sudoku") { demana("obre", { bloc: arg }); comencaSudoku(); }
       else demana("bloc", { bloc: arg });
     } else if (fa === "nivell") {
+      if (arg === A.nivell) return;      // tocar el nivell ja triat esborrava la partida
       A.nivell = arg; demana("nivell", { nivell: arg });
       if (vista === "mates") comencaExercicis(M.joc, M.op);
       else if (vista === "recta") comencaRecta(RT.op);
@@ -362,6 +366,11 @@
     }
   }
 
+  // el següent exercici només si encara som a la MATEIXA partida: si no, «Inici» just després d'encertar tornava a Mates
+  function seguira(ms) {
+    const m = M;
+    setTimeout(() => { if (M !== m || vista !== "mates") return; M.bloquejat = false; seguentMates(); }, ms);
+  }
   function comprova() {
     if (!M.escrit) return;
     const bona = +M.escrit === M.actual[1];
@@ -372,7 +381,7 @@
       so("si"); confeti(18);
       document.querySelector(".mates-pregunta").classList.add("encert");
       M.bloquejat = true;
-      setTimeout(() => { M.bloquejat = false; seguentMates(); }, 1300);
+      seguira(1300);
     } else if (M.intents === 0) {
       M.intents = 1; so("no");
       avis.className = "avis no"; avis.textContent = "Gairebé! Torna-ho a provar";
@@ -383,7 +392,7 @@
       avis.className = "avis no"; avis.textContent = "Era " + M.actual[1] + ". Seguim!";
       const e = document.getElementById("escrit"); e.textContent = M.actual[1]; e.classList.add("solucio");
       M.bloquejat = true;
-      setTimeout(() => { M.bloquejat = false; seguentMates(); }, 2000);
+      seguira(2000);
     }
     if (M.pendents.length >= 5 || (M.repte && M.repte.i >= REPTE_LEN)) enviaResultats();   // de cinc en cinc
   }
@@ -627,8 +636,9 @@
     else if (i === null) { avis.className = "avis no"; avis.textContent = "S'ha acabat el temps!"; so("no"); }
     else { avis.className = "avis no"; avis.textContent = "Gairebé! Era aquesta"; so("no"); }
     document.querySelector(".punts").textContent = "⭐ " + punts(P.punts);
+    const p = P;
     setTimeout(() => {
-      if (vista !== "partida") return;
+      if (vista !== "partida" || P !== p) return;
       P.idx += 1;
       if (P.idx < P.preguntes.length) mostraPregunta();
       else acaba();
@@ -1255,7 +1265,7 @@
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       let c = "";
       const i = arbres.indexOf(k(x, y));
-      if (RB.pos.x === x && RB.pos.y === y) c = `<span class="rb-robot${RB.xoc >= 0 ? " xoca" : ""}">🤖</span>`;
+      if (RB.pos.x === x && RB.pos.y === y) c = `<span class="rb-robot${RB.xoc >= 0 && RB.corrent ? " xoca" : ""}">🤖</span>`;
       else if (i >= 0) c = t.arbres[i];
       else if (t.estrella.x === x && t.estrella.y === y) c = "⭐";
       else if (t.poma && !RB.poma && t.poma.x === x && t.poma.y === y) c = "🍎";
@@ -1287,7 +1297,7 @@
     let i = 0;
     const viu = () => RB && vista === "robot" && RB.t === t;
     const torna = (msg) => setTimeout(() => { if (!viu()) return;
-      RB.corrent = false; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set(); pintaRobot(msg); }, 1300);
+      RB.corrent = false; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.rastre = new Set(); pintaRobot(msg); }, 1300);
     const pas = () => {
       if (!viu()) return;
       if (i >= RB.prog.length) {
@@ -1300,7 +1310,7 @@
       RB.pas = i;
       if (q.x < 0 || q.y < 0 || q.x >= n || q.y >= n || t.obst.has(k(q))) {
         RB.xoc = i; so("no"); pintaRobot(q.x < 0 || q.y < 0 || q.x >= n || q.y >= n ? "Ups! El robot surt del tauler. Mira la fletxa vermella." : "Ups! Un arbre! Mira la fletxa vermella.");
-        return torna("Prova-ho una altra vegada. Pots esborrar fletxes amb ⌫.");
+        return torna("Xoca a la fletxa vermella. Esborra amb ⌫ fins allà i canvia el camí.");
       }
       RB.pos = q; RB.rastre.add(k(q));
       if (t.poma && q.x === t.poma.x && q.y === t.poma.y) RB.poma = true;
@@ -1964,23 +1974,27 @@
     g.diu = w.en; alcada();
   }
   async function grava() {
-    const g = G; if (!g || g.id !== "say" || g.estat === "grava") return;
+    const g = G; if (!g || g.id !== "say" || g.estat === "grava" || g.demanant) return;
     if (!navigator.mediaDevices || !window.MediaRecorder) { g.estat = "fet"; return pintaSay("Aquest aparell no deixa gravar. Digues-ho en veu alta igualment!"); }
+    const n = g.n, aqui = () => G === g && g.n === n;      // mateix joc i mateixa paraula
     let stream;
+    g.demanant = true;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { g.estat = "fet"; return pintaSay("Cal donar permís al micròfon. Si no, digues-ho en veu alta igualment!"); }
+    catch (e) { g.demanant = false; if (!aqui()) return; g.estat = "fet"; return pintaSay("Cal donar permís al micròfon. Si no, digues-ho en veu alta igualment!"); }
+    g.demanant = false;
+    if (!aqui()) { stream.getTracks().forEach((t) => t.stop()); return; }     // ha sortit: el micròfon no es queda obert
     callaEn(); g.estat = "grava"; pintaSay();
     const trossos = [], rec = new MediaRecorder(stream);
     rec.ondataavailable = (e) => { if (e.data && e.data.size) trossos.push(e.data); };
     rec.onstop = () => {
       stream.getTracks().forEach((t) => t.stop());
-      if (G !== g) return;
+      if (!aqui()) return;
       if (gravacio) URL.revokeObjectURL(gravacio);
       gravacio = URL.createObjectURL(new Blob(trossos, { type: rec.mimeType || "audio/mp4" }));
       g.estat = "fet"; pintaSay("Escolta't… i ara la Cori!");
       const a = new Audio(gravacio);
-      a.onended = () => { if (G === g) parlaEn(g.ws[g.n].en); };
-      a.play().catch(() => parlaEn(g.ws[g.n].en));
+      a.onended = () => { if (aqui()) parlaEn(g.ws[n].en); };
+      a.play().catch(() => { if (aqui()) parlaEn(g.ws[n].en); });
     };
     rec.start();
     setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, 2200);
