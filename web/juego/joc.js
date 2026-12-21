@@ -55,7 +55,7 @@
     if (A.partida && pendent && A.partida.id === pendent) {
       pendent = null;
       comencaPartida(A.partida);
-    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "llico", "angles_fi", "contes", "jocs", "joc_ang"].indexOf(vista) < 0) {
+    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia"].indexOf(vista) < 0) {
       pinta();
     }
     mostraAvisos();
@@ -150,18 +150,28 @@
     else if (fa === "ang_cami" || fa === "ang_surt" || fa === "ang_contes") {
       callaEn();
       const deConte = fa === "ang_contes" || (fa === "ang_surt" && L && L.ci != null);
-      L = null;
-      if (deConte) pintaContes(); else { vista = "angles"; pintaAngles(false); }
+      const deJoc = fa === "ang_surt" && L && L.repas;
+      L = null; aturaJoc();
+      if (deJoc) pintaJocs(); else if (deConte) pintaContes(); else { vista = "angles"; pintaAngles(false); }
     }
     else if (fa === "ang_jocs") { callaEn(); aturaJoc(); pintaJocs(); }
-    else if (fa === "ang_joc") comencaJoc(arg);
+    else if (fa === "ang_tria") pintaTriaAngles();
+    else if (fa === "ang_joc") { comencaJoc(arg); adalt(); }
     else if (fa === "ang_mem") memoriToc(+arg);
     else if (fa === "ang_cls") classificaToc(+arg);
     else if (fa === "ang_rap") rapidToc(arg);
     else if (fa === "ang_pcol") pintaColor(+arg);
     else if (fa === "ang_pobj") pintaObjecte(+arg);
-    else if (fa === "ang_jdiu") { if (G && G.diu) parlaEn(G.diu, false, ".joc-frase .mot"); }
-    else if (fa === "ang_conte") { if (CONTES[+arg]) comencaConte(+arg); }
+    else if (fa === "ang_sons") sonsToc(+arg);
+    else if (fa === "ang_dialeg") { comencaDialeg(+arg); adalt(); }
+    else if (fa === "ang_resp") dialegToc(+arg);
+    else if (fa === "ang_album") { callaEn(); aturaJoc(); pintaAlbum(); }
+    else if (fa === "ang_familia") { callaEn(); aturaJoc(); pintaFamilia(); }
+    else if (fa === "ang_grava") grava();
+    else if (fa === "ang_seg") sayNext();
+    else if (fa === "ang_jdiu") { if (G && G.diu) parlaEn(G.diu, false, G.id === "dialeg" ? ".bombolla.ara .mot" : ".joc-frase .mot"); }
+    else if (fa === "ang_lentjoc") { if (G && G.diu) parlaEn(G.diu, true); }
+    else if (fa === "ang_conte") { if (CONTES[+arg]) comencaConte(+arg); adalt(); }  // a pantalles baixes el ✕ quedava amagat a dalt
     else if (fa === "ang_ca") { const t = document.getElementById("trad"); if (t) { t.hidden = false; b_amaga("tradueix"); } }
     else if (fa === "ang_mot") { if (arg) parlaEn(arg); }
     else if (fa === "ang_llico") { const [u, l] = arg.split(":").map(Number); if (UNITATS[u] && oberta(u, l)) comencaLlico(u, l); }
@@ -742,7 +752,12 @@
     if (f && AUDIO) {
       AUDIO.src = f; AUDIO.playbackRate = lent ? .7 : 1;
       const pr = AUDIO.play();
-      if (pr && pr.catch) pr.catch(() => { AUDIO.removeAttribute("src"); parlaSintesi(text, lent); });
+      // AbortError = l'ha tallat un àudio nou o callaEn(): no és cap fallada. Abans hi posàvem la veu del mòbil a sobre
+      // (verificador 21 des 2026). Només si aquest mateix MP3 no es pot reproduir, fem servir la veu del sistema.
+      if (pr && pr.catch) pr.catch((e) => {
+        if ((e && e.name === "AbortError") || AUDIO.getAttribute("src") !== f) return;
+        AUDIO.removeAttribute("src"); parlaSintesi(text, lent);
+      });
     } else parlaSintesi(text, lent);
     if (sel) iniciaKaraoke(sel, () => text.split(" ").length * (lent ? 700 : 430));
   }
@@ -757,7 +772,27 @@
   }
 
   // ---- el camí
-  function obreAngles() { pintaContes(); }       // el Toni (21 des): «pondría como predeterminado el de contes, que es más chulo»
+  // En entrar a Anglès, primer una tria gran i explicada (el Toni, 21 des 2026: «un filtro inicial cuando entras a inglés,
+  // que escojan contes, palabras o juegos… explicando qué es cada cosa»). Les pestanyes només surten després de triar.
+  function obreAngles() { pintaTriaAngles(); }
+  function pintaTriaAngles() {
+    vista = "angles_tria"; agCarrega(); callaEn(); aturaJoc(); L = null;
+    const nT = UNITATS.length;
+    const porta = (fa, e, c, titol, que, quant) => `<button class="tria" style="--c:${c}" data-fa="${fa}">
+        <span class="tria-e" aria-hidden="true">${e}</span>
+        <span class="tria-t"><b>${titol}</b><span class="tria-que">${que}</span><span class="tria-quant">${quant}</span></span></button>`;
+    $app.innerHTML = `
+      <nav class="navegacio">${botoInici("ang_inici")}</nav>
+      <div class="barra"><img class="mini" src="${img("angles")}" alt=""><h1>Anglès</h1>
+        <span class="xips"><span class="xip" title="Dies seguits">🔥 ${ratxaDies()}</span><button class="xip" data-fa="ang_album" aria-label="Àlbum d'adhesius">⭐ ${estrellesTotals()} · 🦄 ${adhesiusGuanyats()}</button></span></div>
+      <p class="ajuda">Què vols fer avui?</p>
+      <div class="tria-angles">
+        ${porta("ang_contes", "📚", "#7A5AF0", "Contes", "Escolta un conte amb dibuixos i després respon preguntes.", CONTES.length + " contes")}
+        ${porta("ang_cami", "🔤", "#12A982", "Paraules", "Aprèn paraules noves pas a pas: escolta-les, toca-les i repeteix.", nT + " temes")}
+        ${porta("ang_jocs", "🎮", "#F2944A", "Jocs", "Juga amb les paraules que ja saps: parelles, colors, xat i més.", JOCS_ANG.length + " jocs")}
+      </div>${botoFamilia()}`;
+    adalt(); alcada();
+  }
   function pintaAngles(busca) {
     agCarrega();
     const OFS = [0, 52, 72, 52, 0, -52, -72, -52];
@@ -793,36 +828,39 @@
   function capAngles(actiu) {
     const pest = (id, fa, txt) => `<button class="pestanya" role="tab" aria-selected="${actiu === id}" data-fa="${fa}">${txt}</button>`;
     return `
-      <nav class="navegacio">${botoInici("ang_inici")}</nav>
+      <nav class="navegacio">${botoInici("ang_inici")}${botoEnrere("ang_tria", "Tria")}</nav>
       <div class="barra"><img class="mini" src="${img("angles")}" alt=""><h1>Anglès</h1>
-        <span class="xips"><span class="xip" title="Dies seguits">🔥 ${ratxaDies()}</span><span class="xip" title="Estrelles">⭐ ${estrellesTotals()}</span></span></div>
+        <span class="xips"><span class="xip" title="Dies seguits">🔥 ${ratxaDies()}</span><button class="xip" data-fa="ang_album" aria-label="Àlbum d'adhesius">⭐ ${estrellesTotals()} · 🦄 ${adhesiusGuanyats()}</button></span></div>
       <div class="pestanyes" role="tablist">${pest("contes", "ang_contes", "📚 Contes")}${pest("cami", "ang_cami", "🔤 Paraules")}${pest("jocs", "ang_jocs", "🎮 Jocs")}</div>`;
   }
 
   // ---- els contes (20 des 2026, el Toni: "te cuenta una historia y después te hace un test con 3 opciones")
   function pintaContes() {
     vista = "contes"; agCarrega();
-    const tapes = CONTES.map((c, i) => {
+    const tapa = (c, i) => {
       const est = AG.contes[c.id];
       return `<button class="tapa${est ? " fet" : ""}" style="--c:${c.c}" data-fa="ang_conte" data-arg="${i}" aria-label="${esc(c.en)}${est ? ", llegit" : ""}">
         <span class="tapa-e">${c.e}</span><b>${esc(c.en)}</b><span class="tapa-ca">${esc(c.ca)}</span>
         ${est ? `<span class="estrelles">${"★".repeat(est)}${"☆".repeat(3 - est)}</span>` : ""}</button>`;
-    }).join("");
+    };
+    const nivells = [...new Set(CONTES.map((c) => c.n || 1))].sort();
+    const prest = nivells.map((n) => `${nivells.length > 1 ? `<h2 class="seccio-contes">${n === 1 ? "🌱 Nivell 1 · contes curts" : "🌳 Nivell " + n + " · contes més llargs"}</h2>` : ""}
+      <div class="prestatge">${CONTES.map((c, i) => (c.n || 1) === n ? tapa(c, i) : "").join("")}</div>`).join("");
     $app.innerHTML = capAngles("contes") + `
-      <p class="ajuda">Tria un conte. Escolta'l i després respon les preguntes!</p>
-      <div class="prestatge">${tapes}</div>`;
+      <p class="ajuda">Tria un conte. Escolta'l i respon les preguntes!</p>${prest}${botoFamilia()}`;
     adalt(); alcada();
   }
   const nomesDibuix = (t) => !/[\p{L}\p{N}]/u.test(t);
   function comencaConte(ci) {
-    const c = CONTES[ci], cua = [], mig = Math.min(3, c.p.length);
+    const c = CONTES[ci], cua = [];
     const pregunta = (q) => ({ t: "pregunta", q, bona: q[2], ops: barreja([q[2]].concat(q[3])) });
     const pagina = (k) => ({ t: "pagina", p: c.p[k], k, de: c.p.length });
-    // com a Duolingo: 3 pàgines, una pregunta del que acabes de llegir; la resta de pàgines, les altres preguntes
-    for (let k = 0; k < mig; k++) cua.push(pagina(k));
-    c.q.filter((q) => q[4] <= mig).forEach((q) => cua.push(pregunta(q)));
-    for (let k = mig; k < c.p.length; k++) cua.push(pagina(k));
-    c.q.filter((q) => !(q[4] <= mig)).forEach((q) => cua.push(pregunta(q)));
+    // com a Duolingo: cada 3 pàgines, preguntes del que acabes de llegir (després de la 3a, la 6a i al final)
+    const punt = (d) => Math.min(c.p.length, Math.ceil((+d || c.p.length) / 3) * 3);
+    for (let k = 0; k < c.p.length; k++) {
+      cua.push(pagina(k));
+      if ((k + 1) % 3 === 0 || k + 1 === c.p.length) c.q.filter((q) => punt(q[4]) === k + 1).forEach((q) => cua.push(pregunta(q)));
+    }
     if (c.v) {
       const [b, dol] = c.v, esc_ = (n) => c.p[n - 1][0];
       cua.push({ t: "imatge", frase: c.p[b - 1][1], bona: esc_(b), ops: barreja([esc_(b)].concat(dol.map(esc_))) });
@@ -1019,6 +1057,12 @@
   function notaResposta(be) {
     const x = L.actual;
     if (!L.repetits.has(x)) L.primers.push(be);
+    if (x.w && x.w.en) {                               // paraules que costen: tornen a sortir al joc «Repassa»
+      agCarrega(); const e = AG.err || (AG.err = {});
+      if (!be) e[x.w.en] = (e[x.w.en] || 0) + 1;
+      else if (!L.repetits.has(x) && e[x.w.en]) { e[x.w.en] -= 1; if (e[x.w.en] <= 0) delete e[x.w.en]; }
+      agDesa();
+    }
     if (!be) {
       L.errors += 1;
       if (!L.repetits.has(x) || L.cua.length < 2) {      // torna a sortir al final, amb les opcions barrejades
@@ -1097,6 +1141,8 @@
   }
   function acabaLlico() {
     if (L.ci != null) return acabaConte();
+    if (L.repas) { const e = L.errors, n = L.primers.length, b = L.primers.filter(Boolean).length; L = null;
+      return acabaJoc("repassa", e === 0 ? 3 : e <= 2 ? 2 : 1, `${b} de ${n} a la primera`); }
     const est = L.errors === 0 ? 3 : L.errors <= 2 ? 2 : 1, clau = L.ui + ":" + L.li;
     agCarrega();
     const millor = Math.max(+AG.fet[clau] || 0, est);
@@ -1112,7 +1158,7 @@
         <img class="mascota" src="${img("angles")}" alt="">
         <h1>Lliçó acabada!</h1>
         <p class="estrelles-grans" aria-label="${est} estrelles de 3">${"★".repeat(est)}<span>${"☆".repeat(3 - est)}</span></p>
-        <p class="rec">${esc(u.en)}: ${bones} de ${L.primers.length} a la primera</p>
+        <p class="rec">${esc(u.en)}: ${bones} de ${L.primers.length} a la primera</p>${adhesiuNou()}
         <p class="xips centrat"><span class="xip">🔥 ${ratxaDies() === 1 ? "1 dia" : ratxaDies() + " dies seguits"}</span><span class="xip">⭐ ${estrellesTotals()}</span></p>
         <button class="boto" style="--c:#12A982" data-fa="ang_cami">Continua</button>
       </section>`;
@@ -1135,7 +1181,7 @@
         <img class="mascota" src="${img("angles")}" alt="">
         <h1>Conte acabat!</h1>
         <p class="estrelles-grans" aria-label="${est} estrelles de 3">${"★".repeat(est)}<span>${"☆".repeat(3 - est)}</span></p>
-        <p class="rec">${esc(c.en)}: ${bones} de ${L.primers.length} a la primera</p>
+        <p class="rec">${esc(c.en)}: ${bones} de ${L.primers.length} a la primera</p>${adhesiuNou()}
         <p class="xips centrat"><span class="xip">🔥 ${ratxaDies() === 1 ? "1 dia" : ratxaDies() + " dies seguits"}</span><span class="xip">⭐ ${estrellesTotals()}</span></p>
         <button class="boto" style="--c:#12A982" data-fa="ang_contes">Més contes</button>
       </section>`;
@@ -1154,18 +1200,22 @@
     { id: "classifica", e: "📦", en: "Sort it!", ca: "Cada cosa a la seva capsa", c: "#12A982" },
     { id: "rapid", e: "⚡", en: "Quick match", ca: "Un minut per unir parelles", c: "#F59A23" },
     { id: "pinta", e: "🖍️", en: "Listen and colour", ca: "Escolta l'ordre i pinta", c: "#E8478B" },
+    { id: "dialeg", e: "💬", en: "Chat", ca: "Parla amb els personatges", c: "#2F8FEA" },
+    { id: "sons", e: "🔤", en: "First sounds", ca: "Amb quina lletra comença?", c: "#B8741A" },
+    { id: "repassa", e: "🔁", en: "Practise", ca: "Les paraules que t'han costat", c: "#3B2A5C" },
+    { id: "say", e: "🎤", en: "Say it!", ca: "Escolta, grava't i compara", c: "#F2544A" },
   ];
   function aturaJoc() { if (G && G.rellotge) clearInterval(G.rellotge); G = null; }
   function pintaJocs() {
     vista = "jocs"; agCarrega();
     const fitxes = JOCS_ANG.map((j) => {
-      const est = AG.jocs[j.id];
+      const est = j.id === "dialeg" ? null : AG.jocs[j.id];
       return `<button class="tapa joc-tapa" style="--c:${j.c}" data-fa="ang_joc" data-arg="${j.id}">
         <span class="tapa-e">${j.e}</span><b>${esc(j.en)}</b><span class="tapa-ca">${esc(j.ca)}</span>
         ${est ? `<span class="estrelles">${"★".repeat(est)}${"☆".repeat(3 - est)}</span>` : ""}
         ${j.id === "rapid" && AG.rapid ? `<span class="tapa-ca">Rècord: ${AG.rapid}</span>` : ""}</button>`;
     }).join("");
-    $app.innerHTML = capAngles("jocs") + `<p class="ajuda">Jocs amb les paraules que ja saps. Escolta i juga!</p><div class="prestatge">${fitxes}</div>`;
+    $app.innerHTML = capAngles("jocs") + `<p class="ajuda">Jocs amb les paraules que ja saps. Escolta i juga!</p><div class="prestatge">${fitxes}</div>${botoFamilia()}`;
     adalt(); alcada();
   }
   function capJoc(titol) {
@@ -1174,6 +1224,20 @@
   }
   function comencaJoc(id) {
     aturaJoc(); callaEn(); vista = "joc_ang";
+    if (id === "dialeg") return pintaDialegs();
+    if (id === "repassa") return comencaRepassa();
+    if (id === "sons") {
+      const ws = barreja(AMB_DIBUIX().filter((w) => /^[a-z]+$/.test(w.en) && w.en.length >= 3)).filter((w, i, v) => v.findIndex((x) => x.e === w.e) === i).slice(0, 8);
+      G = { id, ws, n: 0, errors: 0, fets: false };
+      pintaSons(); parlaEn(ws[0].en);
+      return;
+    }
+    if (id === "say") {
+      const ws = barreja(AMB_DIBUIX().filter((w) => /^[a-z ]+$/.test(w.en))).slice(0, 5);
+      G = { id, ws, n: 0, estat: "escolta" };
+      pintaSay(); parlaEn(ws[0].en);
+      return;
+    }
     if (id === "memory") {
       const ws = barreja(AMB_DIBUIX()).filter((w, i, v) => v.findIndex((x) => x.e === w.e) === i).slice(0, 6);
       const cartes = barreja([].concat(...ws.map((w, i) => [{ i, dib: true }, { i, dib: false }])));
@@ -1204,6 +1268,7 @@
   }
   function acabaJoc(id, est, rec) {
     agCarrega();
+    const tornar = id.indexOf("d_") === 0 ? "dialeg" : id;
     AG.jocs[id] = Math.max(+AG.jocs[id] || 0, est);
     if (AG.dies.indexOf(dia(new Date())) < 0) AG.dies.push(dia(new Date()));
     agDesa();
@@ -1214,8 +1279,8 @@
         <img class="mascota" src="${img("angles")}" alt="">
         <h1>Well done!</h1>
         <p class="estrelles-grans" aria-label="${est} estrelles de 3">${"★".repeat(est)}<span>${"☆".repeat(3 - est)}</span></p>
-        <p class="rec">${rec}</p>
-        <div class="botons-final"><button class="boto" style="--c:#7A5AF0" data-fa="ang_joc" data-arg="${id}">Una altra!</button>
+        <p class="rec">${rec}</p>${adhesiuNou()}
+        <div class="botons-final"><button class="boto" style="--c:#7A5AF0" data-fa="ang_joc" data-arg="${tornar}">Una altra!</button>
         <button class="boto" style="--c:#12A982" data-fa="ang_jocs">Més jocs</button></div>
       </section>`;
     adalt(); alcada();
@@ -1353,6 +1418,177 @@
       const b = document.querySelector(`.obj-pinta[data-arg="${o}"]`); if (b) b.classList.add("tremola");
       setTimeout(() => { if (G === g) parlaEn(g.diu, false, ".joc-frase .mot"); }, 450);
     }
+  }
+
+  // ---- Repassa: les paraules que més ha fallat (si encara no n'hi ha prou, paraules dels temes ja començats)
+  function comencaRepassa() {
+    agCarrega();
+    const err = AG.err || {}, perEn = {}; TOTES.forEach((w) => { perEn[w.en] = w; });
+    let ws = Object.keys(err).sort((a, b) => err[b] - err[a]).map((k) => perEn[k]).filter(Boolean).slice(0, 8);
+    const comencats = new Set(Object.keys(AG.fet).map((k) => +k.split(":")[0]));
+    const resta = barreja(TOTES.filter((w) => (comencats.size ? comencats.has(w.u) : w.u <= 2) && ws.indexOf(w) < 0));
+    ws = ws.concat(resta).slice(0, 8);
+    const cua = ws.map((w) => exercici(w, UNITATS[w.u].w));
+    if (ws.filter((w) => w.p).length >= 3) cua.push(parelles(ws.filter((w) => w.p).slice(0, 4)));
+    L = { repas: true, cua, fetes: 0, errors: 0, primers: [], repetits: new Set(), actual: null, bloquejat: false };
+    vista = "llico"; seguentAng();
+  }
+
+  // ---- Sons: amb quina lletra (o dues: sh, ch, th, wh) comença? Fonètica com a Duolingo ABC, amb paraules que ja saps
+  const INICIS = ["b", "c", "d", "f", "g", "h", "l", "m", "n", "p", "r", "s", "t", "w", "sh", "ch", "th"];
+  const inici = (w) => (/^(sh|ch|th|wh)/.exec(w) || [w[0]])[0];
+  function pintaSons() {
+    const g = G, w = g.ws[g.n], ini = inici(w.en);
+    if (!g.ops) {
+      const veta = { c: ["k"], k: ["c"], wh: ["w"], w: ["wh"] }[ini] || [];
+      g.ops = barreja([ini].concat(barreja(INICIS.filter((x) => x !== ini && x !== w.en[0] && veta.indexOf(x) < 0)).slice(0, 2)));
+    }
+    $app.innerHTML = capJoc("First sounds") + `<div class="progres"><i style="width:${Math.round(100 * g.n / g.ws.length)}%"></i></div>
+      <div class="pregunta-ang"><span class="dibuix-gran">${w.e}</span>
+        <p class="frase-buit"><span class="buit-caixa${g.fet ? " ple" : ""}" id="buit">${g.fet ? esc(ini) : "?"}</span>${esc(w.en.slice(ini.length))}</p>
+        <div class="altaveus"><button class="altaveu" data-fa="ang_jdiu" aria-label="Escolta">🔊</button></div></div>
+      <div class="ops-ang dibuixos">${g.ops.map((o, i) => `<button class="op-ang text lletra-op" data-fa="ang_sons" data-arg="${i}">${esc(o)}</button>`).join("")}</div>`;
+    g.diu = w.en; alcada();
+  }
+  function sonsToc(i) {
+    const g = G; if (!g || g.id !== "sons" || g.fet) return;
+    const w = g.ws[g.n], ini = inici(w.en), b = document.querySelectorAll(".lletra-op")[i];
+    if (g.ops[i] === ini) {
+      so("si"); g.fet = true; pintaSons(); parlaEn(w.en);
+      setTimeout(() => {
+        if (G !== g) return;
+        g.n += 1; g.fet = false; g.ops = null;
+        if (g.n >= g.ws.length) return acabaJoc("sons", g.errors === 0 ? 3 : g.errors <= 2 ? 2 : 1, `${g.ws.length} paraules`);
+        pintaSons(); parlaEn(g.ws[g.n].en);
+      }, 1200);
+    } else { so("no"); g.errors += 1; if (b) { b.classList.add("tremola"); b.disabled = true; } parlaEn(w.en); }
+  }
+
+  // ---- Diàlegs (Chat): el personatge et parla i tu tries la resposta
+  const DIALEGS = window.DIALEGS || [];
+  function pintaDialegs() {
+    G = null; vista = "jocs"; agCarrega();
+    const tapes = DIALEGS.map((d, i) => { const est = AG.jocs["d_" + d.id];
+      return `<button class="tapa" style="--c:${d.c}" data-fa="ang_dialeg" data-arg="${i}"><span class="tapa-e">${d.e}</span><b>${esc(d.en)}</b>
+        <span class="tapa-ca">${esc(d.ca)}</span>${est ? `<span class="estrelles">${"★".repeat(est)}${"☆".repeat(3 - est)}</span>` : ""}</button>`; }).join("");
+    $app.innerHTML = `<div class="llico-cap"><button class="tanca" data-fa="ang_jocs" aria-label="Torna als jocs">✕</button><h2 class="joc-titol">💬 Chat</h2></div>
+      <p class="ajuda">Tria amb qui vols parlar. Escolta què et diu i contesta!</p><div class="prestatge">${tapes}</div>`;
+    adalt(); alcada();
+  }
+  function comencaDialeg(i) {
+    const d = DIALEGS[i]; if (!d) return;
+    vista = "joc_ang";
+    G = { id: "dialeg", d, k: 0, errors: 0, fet: [], ops: null };
+    pintaDialeg(); G.diu = d.t[0][0]; parlaEn(G.diu, false, ".bombolla.ara .mot");
+  }
+  function pintaDialeg() {
+    const g = G, d = g.d, t = d.t[g.k];
+    if (!g.ops) g.ops = barreja([t[2]].concat(t[3]));
+    const fets = g.fet.map((f) => `<div class="bombolla ell"><span class="cara">${d.e}</span><p>${esc(f[0])}</p></div><div class="bombolla jo"><p>${esc(f[1])}</p></div>`).join("");
+    $app.innerHTML = capJoc(d.en) + `<div class="xat" style="--c:${d.c}">${fets}
+        <div class="bombolla ell ara"><span class="cara">${d.e}</span><p>${motsTocables(t[0])}${t[4] ? `<span class="escena-xat">${t[4]}</span>` : ""}</p>
+          <button class="altaveu petit" data-fa="ang_jdiu" aria-label="Escolta">🔊</button></div>
+        <button class="tradueix" id="tradueix" data-fa="ang_ca">Què vol dir?</button><p class="trad" id="trad" hidden>«${esc(t[1])}»</p></div>
+      <p class="consigna">Què li contestes?</p>
+      <div class="ops-ang">${g.ops.map((o, i) => `<button class="op-ang text resposta-xat" data-fa="ang_resp" data-arg="${i}">${esc(o)}</button>`).join("")}</div>`;
+    alcada();
+    const x = document.querySelector(".xat .ara"); if (x && g.k) x.scrollIntoView({ block: "center" });
+  }
+  function dialegToc(i) {
+    const g = G; if (!g || g.id !== "dialeg" || g.bloc) return;
+    const t = g.d.t[g.k], b = document.querySelectorAll(".resposta-xat")[i];
+    if (g.ops[i] === t[2]) {
+      so("si"); g.bloc = true; parlaEn(t[2]);
+      g.fet.push([t[0], t[2]]); g.k += 1; g.ops = null;
+      if (b) b.classList.add("bona");
+      setTimeout(() => {
+        if (G !== g) return; g.bloc = false;
+        if (g.k >= g.d.t.length) return acabaJoc("d_" + g.d.id, g.errors === 0 ? 3 : g.errors <= 2 ? 2 : 1, `Has parlat amb ${g.d.e} ${esc(g.d.en)}`);
+        pintaDialeg(); g.diu = g.d.t[g.k][0]; parlaEn(g.diu, false, ".bombolla.ara .mot");
+      }, 1400);
+    } else { so("no"); g.errors += 1; if (b) { b.classList.add("dolenta"); b.disabled = true; } }
+  }
+
+  // ---- Say it!: escolta, grava't i compara (la gravació no surt del mòbil i s'esborra en acabar; no hi ha nota automàtica:
+  // el reconeixement de veu falla molt amb nens, segons l'estudi)
+  let gravacio = null;
+  function pintaSay(msg) {
+    const g = G, w = g.ws[g.n];
+    $app.innerHTML = capJoc("Say it!") + `<div class="progres"><i style="width:${Math.round(100 * g.n / g.ws.length)}%"></i></div>
+      <div class="targeta-nova">${w.e ? `<span class="dibuix-gran">${dibuix(w)}</span>` : ""}<span class="paraula-en">${esc(w.en)}</span>
+        <div class="altaveus"><button class="altaveu" data-fa="ang_jdiu" aria-label="Escolta">🔊</button><button class="altaveu lent" data-fa="ang_lentjoc" aria-label="A poc a poc">🐢</button></div></div>
+      <button class="boto grava${g.estat === "grava" ? " gravant" : ""}" style="--c:#F2544A" data-fa="ang_grava" ${g.estat === "grava" ? "disabled" : ""}>
+        ${g.estat === "grava" ? "🔴 Parla ara…" : g.estat === "fet" ? "🎤 Torna-ho a dir" : "🎤 Ara tu!"}</button>
+      ${msg ? `<p class="ajuda centrat">${msg}</p>` : ""}
+      <button class="boto continua${g.estat === "fet" ? "" : " secundari"}" data-fa="ang_seg">${g.estat === "fet" ? "Continua" : "Ara no puc parlar · Continua"}</button>`;
+    g.diu = w.en; alcada();
+  }
+  async function grava() {
+    const g = G; if (!g || g.id !== "say" || g.estat === "grava") return;
+    if (!navigator.mediaDevices || !window.MediaRecorder) { g.estat = "fet"; return pintaSay("Aquest aparell no deixa gravar. Digues-ho en veu alta igualment!"); }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { g.estat = "fet"; return pintaSay("Cal donar permís al micròfon. Si no, digues-ho en veu alta igualment!"); }
+    callaEn(); g.estat = "grava"; pintaSay();
+    const trossos = [], rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) trossos.push(e.data); };
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (G !== g) return;
+      if (gravacio) URL.revokeObjectURL(gravacio);
+      gravacio = URL.createObjectURL(new Blob(trossos, { type: rec.mimeType || "audio/mp4" }));
+      g.estat = "fet"; pintaSay("Escolta't… i ara la Cori!");
+      const a = new Audio(gravacio);
+      a.onended = () => { if (G === g) parlaEn(g.ws[g.n].en); };
+      a.play().catch(() => parlaEn(g.ws[g.n].en));
+    };
+    rec.start();
+    setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, 2200);
+  }
+  function sayNext() {
+    const g = G; if (!g || g.id !== "say") return;
+    if (gravacio) { URL.revokeObjectURL(gravacio); gravacio = null; }
+    g.n += 1; g.estat = "escolta";
+    if (g.n >= g.ws.length) return acabaJoc("say", 3, `Has dit ${g.ws.length} paraules en anglès!`);
+    pintaSay(); parlaEn(g.ws[g.n].en);
+  }
+
+  // ---- Àlbum d'adhesius: un de nou cada 5 estrelles
+  const ADHESIUS = "🦄 🐉 🦖 🚀 🛸 🌈 🐙 🦋 🐝 🦊 🐼 🐨 🦒 🦓 🐳 🐬 🦩 🦚 🦔 🦥 🍩 🍕 🍓 🍉 🧁 🍭 ⚽ 🏀 🎸 🥁 🎨 🏰 🚁 ⛵ 🌋 🌟 🪐 👑 🎩 🏆".split(" ");
+  const adhesiusGuanyats = () => Math.min(ADHESIUS.length, Math.floor(estrellesTotals() / 5));
+  function adhesiuNou() {
+    agCarrega();
+    const n = adhesiusGuanyats(), vistos = +AG.adh || 0;
+    if (n <= vistos) return "";
+    AG.adh = n; agDesa();
+    return `<p class="adhesiu-nou">Adhesiu nou! <span>${ADHESIUS.slice(vistos, n).join(" ")}</span></p>`;
+  }
+  function pintaAlbum() {
+    vista = "album"; agCarrega();
+    const n = adhesiusGuanyats(), falten = 5 - (estrellesTotals() % 5);
+    $app.innerHTML = `<div class="llico-cap"><button class="tanca" data-fa="ang_tria" aria-label="Torna">✕</button><h2 class="joc-titol">🦄 El meu àlbum</h2></div>
+      <p class="ajuda">Tens ${n} de ${ADHESIUS.length} adhesius. ${n < ADHESIUS.length ? `Amb ${falten} estrelles més en guanyes un altre!` : "Els tens tots!"}</p>
+      <div class="album">${ADHESIUS.map((a, i) => i < n ? `<span class="adhesiu">${a}</span>` : `<span class="adhesiu buit">?</span>`).join("")}</div>`;
+    adalt(); alcada();
+  }
+
+  // ---- Per a la família: què ha fet, només amb les dades d'aquest mòbil
+  const botoFamilia = () => `<button class="boto-familia" data-fa="ang_familia">👪 Per a la família: com va?</button>`;
+  function pintaFamilia() {
+    vista = "familia"; agCarrega();
+    let paraules = 0, fetesLl = 0, totalLl = 0;
+    UNITATS.forEach((u, ui) => llicons(u).forEach((l, li) => { totalLl++; if (AG.fet[ui + ":" + li]) { fetesLl++; if (l.tipus === "noves") paraules += l.w.length; } }));
+    const contes = Object.keys(AG.contes).length, err = AG.err || {};
+    const costen = Object.keys(err).sort((a, b) => err[b] - err[a]).slice(0, 6);
+    const dades = [["🔥", ratxaDies() === 1 ? "1 dia seguit" : ratxaDies() + " dies seguits"], ["⭐", estrellesTotals() + " estrelles"],
+      ["🔤", paraules + " paraules apreses"], ["🗺️", fetesLl + " de " + totalLl + " lliçons"], ["📚", contes + " de " + CONTES.length + " contes llegits"],
+      ["🎮", Object.keys(AG.jocs).length + " jocs jugats"], ["📅", AG.dies.length + " dies que ha jugat"]];
+    $app.innerHTML = `<div class="llico-cap"><button class="tanca" data-fa="ang_tria" aria-label="Torna">✕</button><h2 class="joc-titol">👪 Per a la família</h2></div>
+      <div class="familia">${dades.map((d) => `<div class="dada"><span>${d[0]}</span><b>${esc(d[1])}</b></div>`).join("")}</div>
+      ${costen.length ? `<h2 class="seccio-contes">Paraules que li costen</h2><p class="costen">${costen.map((w) => `<button class="fitxa" data-fa="ang_mot" data-arg="${esc(w)}">${esc(w)}</button>`).join(" ")}</p>
+        <p class="ajuda">Surten al joc 🔁 Practise fins que les encerta.</p>` : ""}
+      <p class="ajuda petita">Aquestes dades només són en aquest mòbil o tauleta. No hi ha noms i no s'envien enlloc.</p>`;
+    adalt(); alcada();
   }
 
   // medalles: a pantalla completa, de una en una, i se'n van soles (mai una X petita)

@@ -8,6 +8,8 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+import silenci  # noqa: F401  (proves sempre en silenci: no han de sonar pels altaveus)
+
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599/?nou=1"
 CAP = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 

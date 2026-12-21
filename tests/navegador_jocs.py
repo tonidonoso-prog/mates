@@ -9,6 +9,8 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+import silenci  # noqa: F401  (proves sempre en silenci: no han de sonar pels altaveus)
+
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599/"
 CAP = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 IFR = "iframe[title='app.aventura']"
@@ -21,7 +23,8 @@ Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => {}, ca
 
 
 def obre(p, motor, mida):
-    nav = getattr(p, motor).launch()
+    args = ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] if motor == "chromium" else []
+    nav = getattr(p, motor).launch(args=args)
     ctx = nav.new_context(viewport={"width": mida[0], "height": mida[1]})
     ctx.add_init_script(VEU)
     pg = ctx.new_page()
@@ -31,7 +34,7 @@ def obre(p, motor, mida):
     el = pg.wait_for_selector(IFR, timeout=120000)
     time.sleep(5)
     f = el.content_frame()
-    f.locator("button[data-arg='Angles']").click(); f.locator(".prestatge").wait_for(timeout=15000); time.sleep(0.5)
+    f.locator("button[data-arg='Angles']").click(); f.locator(".tria-angles").wait_for(timeout=15000); f.locator(".tria-angles button[data-fa='ang_contes']").click(); f.locator(".prestatge").first.wait_for(timeout=15000); time.sleep(0.5)
     return nav, pg, f, errs
 
 
@@ -98,25 +101,80 @@ def pinta(f):
     f.locator(".final").wait_for(timeout=5000)
 
 
+def dialeg(f):
+    f.locator(".tapa[data-fa='ang_dialeg']").first.click(); time.sleep(0.6)
+    D = f.evaluate("() => window.DIALEGS[0]")
+    for k, t in enumerate(D["t"]):
+        f.locator(".bombolla.ara").wait_for(timeout=5000)
+        assert t[0] in f.locator(".bombolla.ara").inner_text().replace("\n", " ")
+        assert f.evaluate("() => window.__dit[window.__dit.length - 1]") == t[0]          # el personatge parla
+        ops = [x.strip() for x in f.locator(".resposta-xat").all_inner_texts()]
+        if k == 0:                                                                       # una de dolenta primer
+            f.locator(".resposta-xat").nth(next(i for i, o in enumerate(ops) if o != t[2])).click(); time.sleep(0.3)
+            assert f.locator(".resposta-xat.dolenta").count() == 1
+        f.locator(".resposta-xat").nth(ops.index(t[2])).click(); time.sleep(1.7)
+    f.locator(".final").wait_for(timeout=5000)
+
+
+def sons(f):
+    for _ in range(8):
+        w = f.evaluate("() => window.__dit[window.__dit.length - 1]")
+        m = re.match(r"(sh|ch|th|wh)", w); ini = m.group(1) if m else w[0]
+        ops = [x.strip() for x in f.locator(".lletra-op").all_inner_texts()]
+        assert ini in ops and len(ops) == 3, (w, ops)
+        f.locator(".lletra-op").nth(ops.index(ini)).click(); time.sleep(1.5)
+    f.locator(".final").wait_for(timeout=5000)
+
+
+def say(f):
+    for k in range(5):
+        assert f.locator("button[data-fa='ang_seg']").count() == 1                     # sempre es pot passar sense parlar
+        if k < 2:
+            f.locator("button[data-fa='ang_grava']").click(); time.sleep(3.2)
+            print("   say:", f.locator("button[data-fa='ang_seg']").inner_text(), "|", f.locator(".ajuda.centrat").all_inner_texts())
+        f.locator("button[data-fa='ang_seg']").click(); time.sleep(0.5)
+    f.locator(".final").wait_for(timeout=5000)
+
+
+def repassa(f):
+    assert f.locator(".exercici-ang").count() == 1                                      # fa servir les lliçons
+    f.locator("button[data-fa='ang_surt']").click(); time.sleep(0.5)
+    assert f.locator(".joc-tapa").count() == 8
+
+
 with sync_playwright() as p:
     for motor, mida, tag in [("webkit", (390, 844), "mob"), ("chromium", (1280, 900), "pc")]:
         nav, pg, f, errs = obre(p, motor, mida)
         pest = [x.strip() for x in f.locator(".pestanya").all_inner_texts()]
         assert [x.split()[-1] for x in pest] == ["Contes", "Paraules", "Jocs"], pest
         f.locator("button[data-fa='ang_jocs']").click(); time.sleep(0.5)
-        assert f.locator(".joc-tapa").count() == 4
+        assert f.locator(".joc-tapa").count() == 8
         pg.screenshot(path=f"{CAP}/jocs_{tag}.png")
-        for nom, fn in [("memory", memory), ("classifica", classifica), ("rapid", rapid), ("pinta", pinta)]:
+        for nom, fn in [("memory", memory), ("classifica", classifica), ("rapid", rapid), ("pinta", pinta), ("dialeg", dialeg), ("sons", sons),
+                        ("say", say), ("repassa", repassa)]:
             f.locator(f"button[data-fa='ang_joc'][data-arg='{nom}']").click(); time.sleep(0.6)
             pg.screenshot(path=f"{CAP}/joc_{nom}_{tag}.png")
             t0 = time.time(); fn(f)
+            if nom == "repassa":
+                continue
             print(tag, nom, f"{time.time() - t0:.0f}s |", f.locator(".final").inner_text().replace("\n", " | "))
+            if nom == "dialeg": pg.screenshot(path=f"{CAP}/joc_dialeg_fi_{tag}.png")
             f.locator("button[data-fa='ang_jocs']").click(); time.sleep(0.5)
-        assert f.locator(".joc-tapa .estrelles").count() == 4                    # els 4 jocs ja tenen estrelles
+        assert f.locator(".joc-tapa .estrelles").count() == 6                    # els jocs acabats ja tenen estrelles (el xat no en mostra)
+        # àlbum (des de la xip d'estrelles) i pantalla per a la família
+        f.locator("button[data-fa='ang_album']").click(); time.sleep(0.5)
+        assert f.locator(".adhesiu").count() == 40 and f.locator(".adhesiu:not(.buit)").count() >= 3, f.locator(".adhesiu:not(.buit)").count()
+        pg.screenshot(path=f"{CAP}/album_{tag}.png")
+        f.locator("button.tanca[data-fa='ang_tria']").click(); f.locator(".tria-angles").wait_for(timeout=5000)   # el ✕ de l'àlbum torna a la tria
+        f.locator("button[data-fa='ang_familia']").click(); time.sleep(0.5)
+        assert f.locator(".dada").count() == 7 and "no s'envien enlloc" in f.locator("#app").inner_text()
+        pg.screenshot(path=f"{CAP}/familia_{tag}.png")
+        f.locator("button.tanca[data-fa='ang_tria']").click(); f.locator(".tria-angles").wait_for(timeout=5000)
+        f.locator(".tria-angles button[data-fa='ang_jocs']").click(); time.sleep(0.5)
         # sortir a mig joc (✕) torna als jocs i para el rellotge
         f.locator("button[data-fa='ang_joc'][data-arg='rapid']").click(); time.sleep(1.5)
         f.locator("button[data-fa='ang_jocs']").click(); time.sleep(1.5)
-        assert f.locator(".joc-tapa").count() == 4 and not f.locator(".final").count()
+        assert f.locator(".joc-tapa").count() == 8 and not f.locator(".final").count()
         assert f.locator("input, textarea").count() == 0
         print(tag, "errors JS:", errs)
         assert not errs

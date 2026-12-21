@@ -9,6 +9,8 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+import silenci  # noqa: F401  (proves sempre en silenci: no han de sonar pels altaveus)
+
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599/"
 CAP = sys.argv[2] if len(sys.argv) > 2 else "/tmp"
 IFR = "iframe[title='app.aventura']"
@@ -103,7 +105,17 @@ def llegeix(f, ci, falla_un=False, cap=None):
 with sync_playwright() as p:
     # 1) mòbil (WebKit = Safari de l'iPhone): un conte sencer, amb un error
     nav, pg, f, errs = obre(p, "webkit", (390, 844), mobil=True)
-    f.locator("button[data-arg='Angles']").click(); f.locator(".prestatge").wait_for(timeout=15000); time.sleep(0.6)
+    # en entrar a Anglès, primer una tria (el Toni, 21 des): Contes / Paraules / Jocs, cadascun explicat, i encara sense pestanyes
+    f.locator("button[data-arg='Angles']").click(); f.locator(".tria-angles").wait_for(timeout=15000); time.sleep(0.4)
+    tries = f.locator(".tria-angles .tria").all_inner_texts()
+    assert len(tries) == 3 and "Contes" in tries[0] and "Paraules" in tries[1] and "Jocs" in tries[2], tries
+    assert all(len(t.split("\n")) >= 2 for t in tries), tries                       # cada opció diu què és
+    assert f.locator(".pestanyes").count() == 0
+    assert f.evaluate("document.documentElement.scrollWidth") <= 390
+    f.locator(".tria-angles button[data-fa='ang_jocs']").click(); f.locator(".joc-tapa").first.wait_for(timeout=15000)
+    assert f.locator(".pestanya[aria-selected='true']").inner_text().endswith("Jocs")    # després de triar, sí que hi ha el menú
+    f.locator("button[data-fa='ang_tria']").click(); f.locator(".tria-angles").wait_for(timeout=15000)   # i es pot tornar a la tria
+    f.locator(".tria-angles button[data-fa='ang_contes']").click(); f.locator(".prestatge").first.wait_for(timeout=15000); time.sleep(0.6)
     pest = f.locator(".pestanya").all_inner_texts()
     assert pest[0].endswith("Contes") and pest[1].endswith("Paraules"), pest          # Contes primer i obert per defecte
     assert f.locator(".pestanya[aria-selected='true']").inner_text().endswith("Contes")
@@ -114,6 +126,7 @@ with sync_playwright() as p:
     assert not falten, falten[:5]
     mida = f.evaluate("async () => { const r = await fetch('veu/' + window.VEU['thank you'] + '.mp3'); return [r.status, (await r.arrayBuffer()).byteLength]; }")
     assert mida[0] == 200 and mida[1] > 3000, mida
+    assert f.locator(".seccio-contes").count() == 2                     # Nivell 1 i Nivell 2
     n = f.locator(".tapa").count()
     total = f.evaluate("() => window.CONTES.length")
     assert n == total >= 30, (n, total)
@@ -138,12 +151,12 @@ with sync_playwright() as p:
     f.locator("button[data-fa='ang_continua']").click(); time.sleep(0.3)
     assert "width:0%" not in (f.locator(".progres i").get_attribute("style") or "").replace(" ", "")   # les pàgines fan avançar la barra
     f.locator("button[data-fa='ang_surt']").click(); time.sleep(0.5)
-    assert f.locator(".prestatge").count() == 1
+    assert f.locator(".prestatge").count() >= 1
     # tornar a entrar: les estrelles del conte es queden en aquest dispositiu i compten a la ratxa
     pg.goto(URL); el = pg.wait_for_selector(IFR, timeout=120000); time.sleep(5); f = el.content_frame()
-    f.locator("button[data-arg='Angles']").click(); f.locator(".prestatge").wait_for(timeout=15000); time.sleep(0.5)
+    f.locator("button[data-arg='Angles']").click(); f.locator(".tria-angles").wait_for(timeout=15000); f.locator(".tria-angles button[data-fa='ang_contes']").click(); f.locator(".prestatge").first.wait_for(timeout=15000); time.sleep(0.5)
     xips = f.locator(".barra .xip").all_inner_texts()
-    assert xips == ["🔥 1", "⭐ 2"], xips
+    assert xips[0] == "🔥 1" and xips[1].startswith("⭐ 2"), xips
     assert f.locator(".tapa.fet").count() == 1
     f.locator("button[data-fa='ang_cami']").click(); time.sleep(0.5)
     assert f.locator(".cami").count() == 1                            # la pestanya Paraules (les lliçons) segueix allà
@@ -154,11 +167,13 @@ with sync_playwright() as p:
 
     # 2) ordinador (Chromium): tots els contes de cap a cap
     nav, pg, f, errs = obre(p, "chromium", (1280, 900))
-    f.locator("button[data-arg='Angles']").click(); f.locator(".prestatge").wait_for(timeout=15000); time.sleep(0.5)
+    f.locator("button[data-arg='Angles']").click(); f.locator(".tria-angles").wait_for(timeout=15000); f.locator(".tria-angles button[data-fa='ang_contes']").click(); f.locator(".prestatge").first.wait_for(timeout=15000); time.sleep(0.5)
     for ci in range(total):
         f.locator(f"button[data-fa='ang_conte'][data-arg='{ci}']").click(); time.sleep(0.4)
         ordre = llegeix(f, ci, cap=f"{CAP}/contes_pc.png" if ci == 0 else None)
-        assert ordre.startswith("PPPQ") and ordre.count("P") == 6 and ordre.endswith("I") and ordre.count("Q") == 3, (ci, ordre)
+        np_, nq = f.evaluate("(ci) => [window.CONTES[ci].p.length, window.CONTES[ci].q.length]", ci)
+        assert ordre.startswith("PPPQ") and ordre.count("P") == np_ and ordre.endswith("I") and ordre.count("Q") == nq, (ci, ordre)
+        if np_ > 6: assert ordre.startswith("PPPQ") and "PPPQ" in ordre[4:], (ci, ordre)        # nivell 2: preguntes també després de la 6a
         assert "★★★" in f.locator(".estrelles-grans").inner_text(), ci
         f.locator("button[data-fa='ang_contes']").click(); time.sleep(0.4)
     assert f.locator(".tapa.fet").count() == total

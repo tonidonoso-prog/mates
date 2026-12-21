@@ -3,6 +3,7 @@
 global.window = {};
 require("../web/juego/angles_dades.js");
 require("../web/juego/contes_dades.js");
+require("../web/juego/dialegs_dades.js");
 const clauVeu = (t) => t.replace(/[“”«»"]/g, "").replace(/…/g, ".").replace(/\s+/g, " ").trim().toLowerCase();
 const perVeu = (t) => t.replace(/[“”«»"]/g, "").replace(/…/g, ".").replace(/\s+/g, " ").trim();
 const vist = new Map();
@@ -24,4 +25,6 @@ afegeix("Well done!");
 for (const o of ["ball", "kite", "fish", "house", "car", "balloon"]) for (const c of ["red", "blue", "green", "yellow", "pink", "orange"]) {
   const t = `Colour the ${o} ${c}.`; afegeix(t); mots(t).forEach(afegeix);
 }
+// diàlegs: el que diu el personatge (i les seves paraules, que es poden tocar) i la resposta bona
+for (const d of window.DIALEGS) d.t.forEach((t) => { afegeix(t[0]); mots(t[0]).forEach(afegeix); afegeix(t[2]); });
 for (const [clau, text] of vist) console.log(JSON.stringify({ clau, text }));
