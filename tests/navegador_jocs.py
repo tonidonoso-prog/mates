@@ -77,7 +77,7 @@ def classifica(f):
 
 def rapid(f):
     w2e = f.evaluate("() => { const m = {}; window.ANGLES.forEach(u => u.w.forEach(w => { m[w[0]] = w[2]; })); return m; }")
-    fi = time.time() + 70
+    encerts, fi = 0, time.time() + 70
     while time.time() < fi and not f.locator(".final").count():
         try:
             esq = f.locator(".parelles > div:first-child .par").all_inner_texts()
@@ -85,8 +85,17 @@ def rapid(f):
             w = esq[0].strip(); j = [d.strip() for d in dre].index(w2e[w])
             f.locator(".parelles > div:first-child .par").nth(0).click()
             f.locator(".parelles > div:last-child .par").nth(j).click(); time.sleep(0.25)
+            esq2 = f.locator(".parelles > div:first-child .par").all_inner_texts()
+            dre2 = f.locator(".parelles > div:last-child .par").all_inner_texts()
         except Exception:
-            time.sleep(0.3)
+            time.sleep(0.3); continue
+        nova = [x for x in esq2 if x not in esq]
+        if len(esq2) == 4 and len(dre2) == 4 and len(nova) == 1:
+            encerts += 1
+            ie, id_ = esq2.index(nova[0]), [d.strip() for d in dre2].index(w2e[nova[0].strip()])
+            # la parella nova no pot sortir als forats de l'anterior ni alineada: s'encertava sense llegir (el Toni, 21 des 2026)
+            assert ie != 0 and id_ != j and ie != id_, (esq, dre, esq2, dre2)
+    assert encerts >= 5, encerts
     f.locator(".final").wait_for(timeout=8000)
 
 

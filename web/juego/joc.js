@@ -1780,6 +1780,16 @@
       <div class="parelles"><div>${g.esq.map((w, i) => fila(w, "e", i)).join("")}</div><div>${g.dre.map((w, i) => fila(w, "d", i)).join("")}</div></div>`;
     alcada();
   }
+  // Després de cada encert es barregen les dues columnes (el Toni, 21 des 2026: «tienes que ir mezclando, porque si no todo el
+  // rato es lo mismo»): abans la parella nova sortia als dos forats que quedaven i s'encertava sense llegir.
+  // La nova no surt mai al forat de l'anterior ni queda alineada amb el seu dibuix.
+  function mesclaRapid(g, nova, fe, fd) {
+    for (let k = 0; k < 60; k++) {
+      const e = barreja(g.esq), d = barreja(g.dre), ie = e.indexOf(nova), id = d.indexOf(nova);
+      if (ie === fe || id === fd || ie === id) continue;
+      g.esq = e; g.dre = d; return;
+    }
+  }
   function rapidToc(arg) {
     const g = G; if (!g || g.id !== "rapid" || g.queda <= 0) return;
     const [costat, n] = arg.split(":"); const i = +n;
@@ -1792,7 +1802,7 @@
         if (!g.pool.length) g.pool = barreja(AMB_DIBUIX()).filter((w, j, v) => v.findIndex((x) => x.e === w.e) === j && g.esq.indexOf(w) < 0);
         let nova = g.pool.shift();
         while (nova && g.esq.some((x) => x.e === nova.e)) nova = g.pool.shift();
-        if (nova) { g.esq[g.sel.e] = nova; g.dre[g.sel.d] = nova; }
+        if (nova) { g.esq[g.sel.e] = nova; g.dre[g.sel.d] = nova; mesclaRapid(g, nova, g.sel.e, g.sel.d); }
       } else so("no");
       g.sel = {};
     }
