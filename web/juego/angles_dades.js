@@ -11,7 +11,7 @@ window.ANGLES = [
     f: [["Good morning, class!", "Bon dia, classe!"], ["Thank you very much!", "Moltes gràcies!"], ["See you tomorrow!", "Fins demà!"]],
     g: [["I ___ fine, thank you.", "am", ["is", "are"], "Estic bé, gràcies."],
         ["How ___ you?", "are", ["is", "am"], "Com estàs?"],
-        ["Good ___!", "night", ["morning", "hello"], "Bona nit!"],
+        ["Good ___!", "night", ["yes", "you"], "Bona nit!"],
         ["Thank ___ very much!", "you", ["is", "am"], "Moltes gràcies!"]] },
 
   { id: "colours", en: "Colours", ca: "Els colors", e: "🎨", c: "#2F8FEA",
@@ -30,7 +30,7 @@ window.ANGLES = [
     g: [["I have two ___.", "cats", ["cat", "dog"], "Tinc dos gats."],
         ["There ___ three dogs.", "are", ["is", "am"], "Hi ha tres gossos."],
         ["There ___ one duck.", "is", ["are", "am"], "Hi ha un ànec."],
-        ["I am ___ years old.", "seven", ["six", "ten"], "Tinc set anys."]] },
+        ["I am ___ years old.", "seven", ["red", "yes"], "Tinc set anys."]] },
 
   { id: "animals", en: "Animals", ca: "Els animals", e: "🐾", c: "#7A5AF0",
     w: [["cat", "gat", "🐱", 1], ["dog", "gos", "🐶", 1], ["frog", "granota", "🐸", 1], ["fish", "peix", "🐟", 1],
