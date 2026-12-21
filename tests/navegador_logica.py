@@ -139,7 +139,17 @@ def resol(g, n):
 
 def juga_sudoku(f, pg, tag, equivoca=True, rondes=3):
     for k in range(rondes):
-        f.locator(".sd-cel").first.wait_for(timeout=10000); time.sleep(0.3)
+        # espera el sudoku que toca (el joc passa al següent 1,6 s després d'acabar-ne un): si no, la prova llegia
+        # l'acabat, no jugava res i perdia el compte de rondes (va fallar 3 de 5 cops en viu)
+        try:
+            f.wait_for_function(f"""() => {{ const x = document.querySelector('.barra .xip');
+                return x && x.innerText.trim().startsWith('{k + 1} /') && document.querySelector('.sd-cel.buida'); }}""", timeout=15000)
+        except Exception:
+            pg.screenshot(path=f"{CAP}/sudoku_espera_{tag}_{k}.png")
+            estat = f.evaluate("""() => ({ xip: (document.querySelector('.barra .xip') || {}).innerText, consigna: (document.querySelector('.sd-consigna') || {}).innerText,
+                buides: document.querySelectorAll('.sd-cel.buida').length, cel: document.querySelectorAll('.sd-cel').length, final: !!document.querySelector('.final') })""")
+            raise AssertionError(f"no arriba el sudoku {k + 1} ({tag}): {estat}")
+        time.sleep(0.3)
         n, dib, g = llegeix_sudoku(f)
         sol = resol(g[:], n)
         assert sol, "sudoku sense solució"
@@ -156,7 +166,13 @@ def juga_sudoku(f, pg, tag, equivoca=True, rondes=3):
                 f.locator(f"button[data-fa='sd_cel'][data-arg='{i}']").click(); time.sleep(0.1)
             f.locator(f"button[data-fa='sd_dib'][data-arg='{sol[i]}']").click(); time.sleep(0.12)
         time.sleep(2.0)
-    f.locator(".final").wait_for(timeout=10000)
+    try:
+        f.locator(".final").wait_for(timeout=10000)
+    except Exception:
+        pg.screenshot(path=f"{CAP}/sudoku_encallat_{tag}.png")
+        estat = f.evaluate("""() => ({ xip: (document.querySelector('.barra .xip') || {}).innerText, consigna: (document.querySelector('.sd-consigna') || {}).innerText,
+            buides: document.querySelectorAll('.sd-cel.buida').length, capa: (document.getElementById('capa') || {}).hidden })""")
+        raise AssertionError(f"el sudoku no s'acaba ({tag}): {estat}")
     return f.locator(".final").inner_text().replace("\n", " | ")
 
 
