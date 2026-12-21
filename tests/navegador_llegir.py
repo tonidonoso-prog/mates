@@ -42,7 +42,7 @@ def respon_be(f, ci, equivoca=False):
     c = f.evaluate(f"() => window.LLEGIR[{ci}]") if ci is not None else None
     if f.locator(".escena-op").count():
         ops = f.locator(".escena-op").evaluate_all("bs => bs.map(b => [...b.querySelectorAll('span')].map(s => s.textContent).join(' '))")
-        frase = " ".join(f.locator(".frase-llegir .mot, .pregunta-en .mot").all_inner_texts())
+        frase = " ".join(f.locator(".frase-llegir .mot, .pregunta-en .mot").evaluate_all("es => es.map(e => e.textContent)"))
         if c:
             pag = [p for p in c["p"] if " ".join(p[1].split()) .replace(" ", "") == frase.replace(" ", "")]
             bona = pag[0][0] if pag else None
@@ -54,10 +54,10 @@ def respon_be(f, ci, equivoca=False):
             k = (k + 1) % 3
         f.locator(".escena-op").nth(k).click()
         return "I"
-    preg = " ".join(f.locator(".pregunta-en .mot").all_inner_texts())
+    preg = " ".join(f.locator(".pregunta-en .mot").evaluate_all("es => es.map(e => e.textContent)"))
     q = [q for q in c["q"] if q[0].replace(" ", "") == preg.replace(" ", "")]
     assert q, preg
-    ops = f.locator(".op-ang.text").all_inner_texts()
+    ops = f.locator(".op-ang.text").evaluate_all("es => es.map(e => e.textContent)")
     k = [o.strip().lower() for o in ops].index(q[0][1].strip().lower())
     if equivoca:
         k = (k + 1) % 3
@@ -71,9 +71,9 @@ def llegeix_conte(f, ci, equivoca_un=False):
         if f.locator(".final").count():
             return flux
         if f.locator("#full:not([hidden]) button[data-fa='lg_continua']").count():
-            f.locator("#full button[data-fa='lg_continua']").click(); time.sleep(0.25); continue
+            f.locator("#full button[data-fa='lg_continua']").click(); time.sleep(0.35); continue
         if f.locator(".pagina-conte").count():
-            flux += "P"; f.locator("button.continua[data-fa='lg_continua']").click(); time.sleep(0.25); continue
+            flux += "P"; f.locator("button.continua[data-fa='lg_continua']").click(); time.sleep(0.35); continue
         if f.locator(".op-ang").count():
             e = equivoca_un and not equivocat
             flux += respon_be(f, ci, equivoca=e); equivocat = equivocat or e
@@ -113,6 +113,8 @@ with sync_playwright() as p:
     assert f.locator(".tapa b.text-llegir").first.evaluate("e => getComputedStyle(e).textTransform") == "uppercase"
     f.locator("button[data-fa='lg_conte'][data-arg='0']").click(); f.locator(".pagina-conte").wait_for(timeout=10000)
     assert f.locator(".text-conte").evaluate("e => getComputedStyle(e).textTransform") == "uppercase"
+    # el que es VEU: les paraules són botons i no hereten text-transform (el verificador va veure «En Pip fa sopa.» en minúscula)
+    assert f.locator(".text-conte .mot").first.evaluate("e => getComputedStyle(e).textTransform") == "uppercase"
     pg.screenshot(path=f"{CAP}/llegir_pagina_maj.png")
     flux = llegeix_conte(f, 0, equivoca_un=True)
     print("mòbil conte 0:", flux, "|", f.locator(".final").inner_text().replace("\n", " | "))
@@ -155,6 +157,7 @@ with sync_playwright() as p:
     for ci in range(f.evaluate("() => window.LLEGIR.length")):
         f.locator(f"button[data-fa='lg_conte'][data-arg='{ci}']").click(); f.locator(".pagina-conte").wait_for(timeout=5000)
         llegeix_conte(f, ci)
+        time.sleep(0.35)      # un 2n toc al mateix lloc en <300 ms és un doble toc i el joc l'ignora (com un nen de debò)
         f.locator("button[data-fa='lg_contes']").click(); f.locator(".prestatge").first.wait_for(timeout=5000)
     print("ordinador: llegits", f.locator(".tapa.fet").count(), "contes | errors JS:", errs)
     assert f.locator(".tapa.fet").count() == f.evaluate("() => window.LLEGIR.length") and not errs

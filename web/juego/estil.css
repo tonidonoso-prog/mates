@@ -609,3 +609,9 @@ main#app > .targeta-nova, main#app > .boto { display: grid; margin: 12px auto; }
   .sd-tauler { width: min(100%, 400px, 42vh); margin-bottom: 10px; }
   .sd-cel { font-size: calc(min(100vw, 400px, 42vh) / var(--n) * .55); }
 }
+
+/* Verificador 21 des 2026: a ABC les paraules (botons .mot) no s'hi posaven en majúscules (els botons no hereten
+   text-transform); pestanyes i «Què vol dir?» a 44 px com la resta de botons. */
+.maj .text-llegir .mot, .maj .text-llegir button { text-transform: inherit; }
+.pestanya { min-height: 44px; }
+.tradueix { min-height: 44px; }

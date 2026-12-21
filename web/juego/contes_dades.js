@@ -352,7 +352,7 @@ window.CONTES = [
         ["🐠 🐟 🐟", "“Hello! Can I play?” The fish say yes!", "«Hola! Puc jugar?» Els peixos diuen que sí!"],
         ["🐠 😀 🐟", "They swim together. Hooray!", "Neden junts. Visca!"]],
     q: [["What colour is Little Fish?", "De quin color és el peixet?", "orange", ["green", "pink"], 1],
-        ["Who says yes?", "Qui diu que sí?", "🐟 🐟", ["🐙", "🐢"], 5],
+        ["Who says yes?", "Qui diu que sí?", "🐟", ["🐙", "🐢"], 5],
         ["How is Little Fish at the end?", "Com està el peixet al final?", "happy", ["sad", "scared"], 6]],
     v: [3, [4, 5]] },
 
@@ -480,7 +480,7 @@ window.CONTES = [
         ["🐸 🎤", "She sings a song about the rain.", "Canta una cançó sobre la pluja."],
         ["👏 👏 👏", "Everybody claps. Clap, clap, clap!", "Tothom aplaudeix. Clap, clap, clap!"],
         ["🐸 😀 ⭐", "Lulu is very happy. She is a star!", "La Lulu està molt contenta. És una estrella!"]],
-    q: [["What can Rosie do?", "Què sap fer la Rosie?", "a cartwheel", ["juggle", "sing"], 2],
+    q: [["What can Rosie do?", "Què sap fer la Rosie?", "a cartwheel", ["a song", "a kick"], 2],
         ["How many balls does Monkey juggle?", "Amb quantes pilotes fa malabars el mico?", "three", ["two", "four"], 4],
         ["How is Lulu before her song?", "Com està la Lulu abans de la cançó?", "nervous", ["angry", "tired"], 5],
         ["What does Lulu sing about?", "De què parla la cançó de la Lulu?", "the rain", ["the sun", "the sea"], 6]],
@@ -692,7 +692,7 @@ window.CONTES = [
         ["⛺ 😴", "We all sleep in the tent.", "Tots dormim a la tenda."]],
     q: [["Who puts up the tent?", "Qui munta la tenda?", "Dad", ["Mum", "my brother"], 2],
         ["What do we cook?", "Què fem al foc?", "sausages", ["pancakes", "fish"], 3],
-        ["What says “Hoo, hoo”?", "Què fa «Uh, uh»?", "🦉", ["🦔", "🐶"], 4],
+        ["Which animal says “Hoo, hoo”?", "Quin animal fa «Uh, uh»?", "🦉", ["🦔", "🐶"], 4],
         ["What animal do we see with the torch?", "Quin animal veiem amb la llanterna?", "a hedgehog", ["a lion", "a cat"], 7]],
     v: [6, [2, 5]] },
 

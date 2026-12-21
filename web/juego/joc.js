@@ -108,12 +108,20 @@
     if (!t) return;
     if (vista === "mates") tecla(t); else if (vista === "recta") teclaRecta(t);
   });
+  // Doble toc: després de «Continua» o de respondre, la pantalla nova surt al mateix lloc i el 2n toc d'un doble clic
+  // queia sobre un botó nou (saltava una pàgina o responia sense voler). Un 2n toc AL MATEIX LLOC en menys de 300 ms
+  // s'ignora; un toc deliberat en un altre lloc (✕, altaveu…) sí que val.
+  const AVANCA = new Set(["ang_continua", "lg_continua", "ang_seg", "ang_comprova", "ang_op", "ang_resp", "lg_op", "resposta"]);
+  let darrer = null;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-fa]"); if (!b) return;
-    so("toc");
+    const ara = performance.now();
+    if (darrer && ara - darrer.t < 300 && Math.abs(e.clientX - darrer.x) < 40 && Math.abs(e.clientY - darrer.y) < 40) return;
     const fa = b.dataset.fa, arg = b.dataset.arg;
+    darrer = AVANCA.has(fa) ? { t: ara, x: e.clientX, y: e.clientY } : null;
+    so("toc");
     if (fa.indexOf("ang_") === 0 && fa !== "ang_inici" && fa !== "ang_cami") { accio(fa, arg); return; }
-    if (fa.indexOf("lg_") === 0) { accioLg(fa, arg); return; }          // la veu a iOS només surt dins del toc   // la veu a iOS només surt dins del toc
+    if (fa.indexOf("lg_") === 0) { accioLg(fa, arg); return; }          // la veu a iOS només surt dins del toc
     setTimeout(() => accio(fa, arg), b.classList.contains("resposta") ? 0 : 170);
   });
 
@@ -413,10 +421,10 @@
 
   function genRecta(nivell, op) {
     let a, b;
-    if (nivell === "Fàcil") { b = rnd(11, 29); a = op === "suma" ? rnd(11, 60) : rnd(b + 5, 90); }
-    else if (nivell === "Normal") { b = rnd(21, 39); a = op === "suma" ? rnd(15, 59) : rnd(b + 10, 99); }
-    else { b = rnd(21, 49); a = op === "suma" ? rnd(101, 499) : rnd(b + 40, 599); }
-    if (b % 10 === 0) b += rnd(1, 9);
+    const sensRodo = (x) => x % 10 === 0 ? x + rnd(1, 9) : x;   // abans de triar a: la resta mai pot quedar negativa
+    if (nivell === "Fàcil") { b = sensRodo(rnd(11, 29)); a = op === "suma" ? rnd(11, 60) : rnd(b + 5, 90); }
+    else if (nivell === "Normal") { b = sensRodo(rnd(21, 39)); a = op === "suma" ? rnd(15, 59) : rnd(b + 10, 99); }
+    else { b = sensRodo(rnd(21, 49)); a = op === "suma" ? rnd(101, 499) : rnd(b + 40, 599); }
     // Com a classe (Innovamat, linia numerica buida): primer les desenes, de 10 en 10 i una a una,
     // i al final les unitats. 210 + 43 -> 220, 230, 240, 250, 253.
     const salts = Array(Math.floor(b / 10)).fill(10);
@@ -541,7 +549,7 @@
       document.querySelectorAll(".xip")[1].textContent = "🔥 " + RT.ratxa;
       if (RT.pendents.length >= 5) enviaRecta();
       RT.bloquejat = true;
-      setTimeout(() => { RT.bloquejat = false; novaRecta(); }, 2300);
+      setTimeout(() => { if (vista !== "recta" || !RT || RT.p !== p) return; RT.bloquejat = false; novaRecta(); }, 2300);
     } else {
       RT.intents = 1; so("no"); avisa("no", "Gairebé! Torna-ho a provar");
       RT.escrit = "";
@@ -1277,10 +1285,11 @@
     RB.corrent = true; RB.intents += 1; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set([k(t.inici)]);
     pintaRobot("El robot segueix el teu programa…");
     let i = 0;
-    const torna = (msg) => setTimeout(() => { if (!RB || vista !== "robot") return;
+    const viu = () => RB && vista === "robot" && RB.t === t;
+    const torna = (msg) => setTimeout(() => { if (!viu()) return;
       RB.corrent = false; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set(); pintaRobot(msg); }, 1300);
     const pas = () => {
-      if (!RB || vista !== "robot") return;
+      if (!viu()) return;
       if (i >= RB.prog.length) {
         const arriba = RB.pos.x === t.estrella.x && RB.pos.y === t.estrella.y;
         if (arriba && (!t.poma || RB.poma)) return guanyaRobot();
@@ -1304,7 +1313,8 @@
     const est = RB.intents === 1 ? 3 : RB.intents === 2 ? 2 : 1;
     RB.estrelles.push(est); RB.pendents.push(RB.intents === 1); RB.corrent = true;
     so("si"); pintaRobot(`Molt bé! ${"⭐".repeat(est)}`);
-    setTimeout(() => { if (!RB || vista !== "robot") return; if (RB.ronda >= RB_RONDES) fiJocLogica("robot"); else nouTaulerRobot(); }, 1500);
+    const t = RB.t;
+    setTimeout(() => { if (!RB || vista !== "robot" || RB.t !== t) return; if (RB.ronda >= RB_RONDES) fiJocLogica("robot"); else nouTaulerRobot(); }, 1500);
   }
 
   // ---- SUDOKU per a nens: dibuixos en lloc de números. Fàcil 4x4 amb moltes pistes, Normal 4x4 amb poques,
@@ -1381,7 +1391,8 @@
         const est = SD.errors === 0 ? 3 : SD.errors <= 2 ? 2 : 1;
         SD.estrelles.push(est); SD.pendents.push(SD.errors === 0); SD.sel = -1;
         pintaSudoku(`Sudoku acabat! ${"⭐".repeat(est)}`);
-        setTimeout(() => { if (!SD || vista !== "sudoku") return; if (SD.ronda >= SD_RONDES) fiJocLogica("sudoku"); else nouSudoku(); }, 1600);
+        const s0 = SD.s;
+        setTimeout(() => { if (!SD || vista !== "sudoku" || SD.s !== s0) return; if (SD.ronda >= SD_RONDES) fiJocLogica("sudoku"); else nouSudoku(); }, 1600);
         return;
       }
       SD.sel = s.g.indexOf(-1, i + 1) >= 0 ? s.g.indexOf(-1, i + 1) : s.g.indexOf(-1);
@@ -1644,7 +1655,7 @@
     if (id === "dialeg") return pintaDialegs();
     if (id === "repassa") return comencaRepassa();
     if (id === "sons") {
-      const ws = barreja(AMB_DIBUIX().filter((w) => /^[a-z]+$/.test(w.en) && w.en.length >= 3)).filter((w, i, v) => v.findIndex((x) => x.e === w.e) === i).slice(0, 8);
+      const ws = barreja(AMB_DIBUIX().filter((w) => /^[a-z]+$/.test(w.en) && w.en.length >= 3 && !SONS_NO.test(w.en))).filter((w, i, v) => v.findIndex((x) => x.e === w.e) === i).slice(0, 8);
       G = { id, ws, n: 0, errors: 0, fets: false };
       pintaSons(); parlaEn(ws[0].en);
       return;
@@ -1852,6 +1863,8 @@
   }
 
   // ---- Sons: amb quina lletra (o dues: sh, ch, th, wh) comença? Fonètica com a Duolingo ABC, amb paraules que ja saps
+  // paraules on la primera lletra no sona com s'escriu («one» sona /w/, «write» /r/): fora de «First sounds» (verificador 21 des 2026)
+  const SONS_NO = /^(one|once|write|wrong|wrap|who|whose|whole|hour|honest|knee|know|knife|knock|eye)$/;
   const INICIS = ["b", "c", "d", "f", "g", "h", "l", "m", "n", "p", "r", "s", "t", "w", "sh", "ch", "th"];
   const inici = (w) => (/^(sh|ch|th|wh)/.exec(w) || [w[0]])[0];
   function pintaSons() {

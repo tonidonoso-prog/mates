@@ -16,7 +16,7 @@ for (const u of window.ANGLES) {
 }
 for (const c of window.CONTES) {
   c.p.forEach((p) => { afegeix(p[1]); mots(p[1]).forEach(afegeix); });
-  c.q.forEach((q) => { afegeix(q[0]); afegeix(q[2]); });
+  c.q.forEach((q) => { afegeix(q[0]); mots(q[0]).forEach(afegeix); afegeix(q[2]); });   // les paraules de la pregunta també es poden tocar
 }
 // jocs (joc.js, JOCS d'anglès): títols de les capses de «Sort it!», «Well done!» i les ordres d'«Escolta i pinta»
 // (mantenir igual que PINTA_OBJ i PINTA_COL de joc.js)
