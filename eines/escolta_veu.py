@@ -8,6 +8,7 @@ Dona per bona la que s'entén en alguna de les dues; la resta surt a la llista p
 """
 import difflib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -17,11 +18,12 @@ import numpy as np
 from faster_whisper import WhisperModel
 from faster_whisper.audio import decode_audio
 
+os.nice(15)          # 2 fils i prioritat baixa: amb 8 fils va saturar el Mac del Toni gairebé 3 hores (21 des 2026)
 CA = "ca" in sys.argv[1:]
 MODEL = next((a for a in sys.argv[1:] if a != "ca"), "medium")
 ARREL = pathlib.Path(__file__).resolve().parent.parent / "web" / "juego" / ("veu_ca" if CA else "veu")
 mapa = json.loads(re.search(r"window\.\w+ = (\{.*\});", (ARREL / "veu.js").read_text(), re.S).group(1))
-m = WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=8)
+m = WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=2)
 NUM = {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten"}
 
 
@@ -51,6 +53,7 @@ for k, nom in mapa.items():
         llargs.append((k, round(d, 2)))
     if igual < (1 if un else .85):
         dub.append((round(igual, 2), k, t[:70], round(d, 2)))
+        print("dubtós:", dub[-1], flush=True)          # a mesura que surt: si s'atura, no es perd la feina
 dub.sort()
 print(f"{len(mapa)} MP3 escoltats · {len(dub)} dubtosos · {len(llargs)} massa llargs {llargs}")
 for x in dub:
