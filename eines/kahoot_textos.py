@@ -35,8 +35,6 @@ def lletra(n, forma=""):
 def amb_numeros(t):
     """Els números d'una frase, en paraules i amb el gènere que toca (2 potes -> dues potes)."""
     t = t.replace("B12", "be dotze").replace("l'1 ", "l'u ")
-    t = re.sub(r"\b(\d{1,2}):00\b", lambda m: "la una" if m[1] == "1" else "les " + lletra(int(m[1]), "f"), t)
-    t = re.sub(r"\b(\d{1,2}):30\b", lambda m: ("la una" if m[1] == "1" else "les " + lletra(int(m[1]), "f")) + " i trenta", t)
 
     def canvia(m):
         n, seg = int(m[1].replace(".", "")), t[m.end():]

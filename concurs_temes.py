@@ -1334,15 +1334,25 @@ _EN_PUNT = "🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛"
 _I_MITJA = "🕜🕝🕞🕟🕠🕡🕢🕣🕤🕥🕦🕧"
 
 
+_HORES = "una dues tres quatre cinc sis set vuit nou deu onze dotze".split()
+
+
+def _hora(h, mitja=False):
+    """L'hora com es diu a classe: 8:00 -> «les vuit en punt»; 8:30 -> «dos quarts de nou» (compta cap a l'hora que ve)."""
+    if mitja:
+        seg = _HORES[h % 12]
+        return "dos quarts " + ("d'" if seg[0] in "uo" else "de ") + seg
+    return ("la " if h == 1 else "les ") + _HORES[h - 1] + " en punt"
+
+
 @generat("rellotge", "🕒 EL RELLOTGE", "temps")
 def _rellotge(diff):
     h = random.randint(1, 12)
     mitja = diff != "Fàcil" and random.random() < 0.5
     emoji = (_I_MITJA if mitja else _EN_PUNT)[h - 1]
-    bona = f"{h}:30" if mitja else f"{h}:00"
-    altres = [f"{(h % 12) + 1}:00", f"{h}:30" if not mitja else f"{h}:00", f"{((h - 2) % 12) + 1}:30",
-              f"{((h + 1) % 12) + 1}:00", f"{((h - 2) % 12) + 1}:00"]
-    return _q("Quina hora marca el rellotge?", bona, [a for a in altres if a != bona], emoji)
+    seg, abans, dues = h % 12 + 1, (h - 2) % 12 + 1, (h + 1) % 12 + 1
+    altres = [_hora(seg), _hora(h, not mitja), _hora(abans, True), _hora(dues), _hora(abans)]
+    return _q("Quina hora marca el rellotge?", _hora(h, mitja), altres, emoji)
 
 
 banc("estacions", "🍂 LES ESTACIONS", "temps", """
