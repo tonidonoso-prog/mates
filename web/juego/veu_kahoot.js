@@ -29,6 +29,7 @@
     if ((m = /^QUIN NÚMERO ÉS «([^»]+)»\?$/.exec(t))) return [ca("quin número és"), en(m[1])];
     if ((m = /^QUINA LLETRA FALTA\?\s+(.+?)\s+\(/.exec(t))) return [ca("quina lletra falta?"), ca(m[1].replace(/ /g, "").replace("_", q.opcions[q.correcta]))];
     if (!/\d/.test(t) || (arrel.VEUK && arrel.VEUK.sencers.indexOf(empremta(ca(t))) >= 0)) return [ca(t)];
+    if (/[DL]'\d+\?$/.test(t)) return [ca(t)];                                   // «el doble d'11», «de l'1»: gravades senceres, el «d'» sol no es pot dir
     // «Quants diners són?  1 € + 20 cèntims»
     if (/€|CÈNTIMS/.test(t)) return [ca("quants diners són?")].concat(...t.split("?")[1].split("+").map((x, i) => (i ? [ca("més")] : []).concat(ca(x))));
     const problema = NOMS.test(t), out = [], peces = t.match(/\d[\d.]*\d|\d|[^\d]+/g);
@@ -47,15 +48,17 @@
     if (/[+\-−×]/.test(t) && !/[?=]/.test(t)) out.push(ca("quant fa?"));
     return out;
   }
-  function trossosOpcio(o, angles) {
+  function trossosOpcio(o, angles, forma) {
     const t = net(o); if (!t || !/[\p{L}\p{N}]/u.test(t)) return [];
-    if (/^\d+$/.test(t) || /^\d{1,3}(\.\d{3})+$/.test(t)) return num(+t.replace(/\./g, ""), "");
+    if (/^\d+$/.test(t) || /^\d{1,3}(\.\d{3})+$/.test(t)) return num(+t.replace(/\./g, ""), forma);
     return [(angles ? "en:" : "ca:") + t];
   }
   // [[trossos de la pregunta], [trossos de la 1a resposta], ...]
   function frases(q) {
     const angles = /EN ANGLÈS\?$/.test(q.text.trim());
-    return [trossosText(q)].concat(q.opcions.map((o) => trossosOpcio(o, angles))).filter((x) => x.length);
+    // «Quantes en queden?» -> una, dues; «Quants ocells…?» -> un, dos; si no compta coses, el número sol: u, dos
+    const compta = q.text.match(/QUANT[EA]?S(?! DESENES)/g), forma = !compta ? "" : compta[compta.length - 1] === "QUANTES" ? "f" : "m";
+    return [trossosText(q)].concat(q.opcions.map((o) => trossosOpcio(o, angles, forma))).filter((x) => x.length);
   }
   arrel.VK = { empremta, net, num, frases, fitxer: (clau) => "veu_k/" + empremta(clau) + ".mp3" };
 })(typeof window === "object" ? window : globalThis);

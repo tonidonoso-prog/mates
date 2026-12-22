@@ -116,6 +116,7 @@ def lletres(f, pg):
     for s in ("ABECEDARI", "NUMEROS"):
         b(f, "jn_ll_set", s).click(); time.sleep(.6)
         assert f.locator("#ll-tira button").count() == len(D[s])
+        assert s != "ABECEDARI" or f.locator(".ll-peu").inner_text().startswith("A d'avió"), f.locator(".ll-peu").inner_text()
         g = f.locator("#ll").bounding_box(); pg.mouse.move(g["x"] + 5, g["y"] + 5); b(f, "jn_ll_gruix").click()
         for q in range(int(g["y"]) + 12, int(g["y"] + g["height"]) - 8, 20):            # pinta tot el full: la lletra queda resseguida
             pg.mouse.move(g["x"] + 6, q); pg.mouse.down(); pg.mouse.move(g["x"] + g["width"] - 6, q, steps=6); pg.mouse.up()

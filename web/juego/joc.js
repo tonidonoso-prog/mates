@@ -1803,7 +1803,7 @@
         const l = this.llista(), [glif, paraula, dib] = l[J.i], num = J.set === "NUMEROS"; J.r = { traces: [], punts: [], fet: false };
         $app.innerHTML = capJN("", true, `<div class="nivells">${[["ABECEDARI", "Lletres"], ["NUMEROS", "Números"]].map(([id, t]) => `<button data-fa="jn_ll_set" data-arg="${id}" aria-pressed="${J.set === id}">${t}</button>`).join("")}</div>`) + `
           <div class="ll-tira" id="ll-tira" role="group" aria-label="Tria">${l.map((x, k) => `<button data-fa="jn_ll_tria" data-arg="${k}" aria-pressed="${k === J.i}" class="${J.fetes[J.set + k] ? "feta" : ""}">${x[0]}</button>`).join("")}</div>
-          <p class="ll-peu">${num ? `<b>${paraula.toLowerCase()}</b> <span class="ll-pomes">${dib}</span>` : `<b>${glif}</b> de <b>${paraula.toLowerCase()}</b> ${dib}`}</p>
+          <p class="ll-peu">${num ? `<b>${paraula.toLowerCase()}</b> <span class="ll-pomes">${dib}</span>` : `<b>${glif}</b> ${/ d'/.test(l[J.i][3]) ? "d'" : "de "}<b>${paraula.toLowerCase()}</b> ${dib}`}</p>
           <div class="ll-full" id="ll-full"><canvas id="ll" aria-label="Ressegueix ${num ? "el número" : "la lletra"} ${glif} amb el dit"></canvas><span class="ll-msg" id="ll-msg" aria-live="polite"></span></div>
           <div class="ll-eines"><button class="eina" data-fa="jn_ll_mou" data-arg="-1" aria-label="Anterior">‹</button>
             <button class="eina" data-fa="jn_ll_veu"><span>🔊</span>Escolta</button>

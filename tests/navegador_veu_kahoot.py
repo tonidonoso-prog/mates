@@ -37,7 +37,10 @@ with sync_playwright() as p:
         n = f.evaluate("() => window.__src.length"); time.sleep(1.8); assert f.evaluate("() => window.__src.length") == n, "segueix parlant després de respondre"
         assert f.evaluate("() => window.__sint") == 0 and not mals, mals
         # falta l'MP3: ho llegeix la veu del mòbil
-        time.sleep(1.2); pg.route("**/veu_k/*.mp3", lambda r: r.abort()); f.locator("button[data-fa='escolta']").click(); pg.wait_for_timeout(2000)      # time.sleep no atén les rutes
+        time.sleep(1.2); pg.route("**/veu_k/*.mp3", lambda r: r.abort()); f.locator("button[data-fa='escolta']").click()
+        for _ in range(40):                 # el primer tros pot ser a la memòria cau i sonar; time.sleep no atén les rutes
+            pg.wait_for_timeout(200)
+            if f.evaluate("() => window.__sint"): break
         x = f.evaluate("() => [window.__sint, window.__src.slice(-2), document.querySelector(\"[data-fa=escolta]\") !== null]"); assert x[0] == 1, ("sense MP3 no llegeix ningú", x)
         print(motor, "calla en respondre i té recanvi: OK | errors JS:", errs); assert not errs; nav.close()
 print("NAVEGADOR VEU KAHOOT OK")

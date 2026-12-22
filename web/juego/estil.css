@@ -743,3 +743,4 @@ button.rb-ordre::after { content: ""; position: absolute; inset: -4px; }      /*
 .joc-compacte + .barra .xips { align-items: center; }
 @media (max-width: 360px) { .joc-compacte + .barra h1 { font-size: 1.35rem; } }
 @media (max-height: 560px) { .lc-paraula.llarga { font-size: 1.6rem; } .lc-targeta { min-height: 96px; padding: 8px 12px; margin-bottom: 8px; } .lc-pista { margin-bottom: 10px; } }
+@media (max-width: 360px) { .pj-vides { font-size: .8rem; white-space: nowrap; } }
