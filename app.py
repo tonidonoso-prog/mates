@@ -44,11 +44,11 @@ ABECEDARI = [
     ("G", "GAT", "🐱", "ge"), ("H", "HOTEL", "🏨", "hac"), ("I", "ILLA", "🏝️", "i"),
     ("J", "JOGUINA", "🧸", "jota"), ("K", "KIWI", "🥝", "ca"), ("L", "LUPA", "🔍", "ela"),
     ("M", "MÀ", "✋", "ema"), ("N", "NAS", "👃", "ena"), ("O", "OS", "🐻", "o"),
-    ("P", "PILOTA", "⚽", "pe"), ("Q", "QUADRE", "🖼️", "cu"), ("R", "RODA", "🛞", "erra"),
-    ("S", "SOL", "☀️", "essa"), ("T", "TAULA", "🪑", "te"), ("U", "UNGLA", "💅", "u"),
+    ("P", "PILOTA", "⚽", "pe"), ("Q", "QUADRE", "🖼️", "cu"), ("R", "RATOLÍ", "🐭", "erra"),
+    ("S", "SOL", "☀️", "essa"), ("T", "TREN", "🚂", "te"), ("U", "ULL", "👁️", "u"),
     ("V", "VACA", "🐮", "ve"), ("W", "WIFI", "📶", "ve doble"), ("X", "XOCOLATA", "🍫", "ics"),
-    ("Y", "IOGURT", "🥛", "i grega"), ("Z", "ZEBRA", "🦓", "zeta"),
-    ("Ç", "TAÇA", "☕", "ce trencada"), ("LL", "LLUNA", "🌙", "ela doble"),
+    ("Y", "YETI", "👣", "i grega"), ("Z", "ZEBRA", "🦓", "zeta"),
+    ("Ç", "CANÇÓ", "🎵", "ce trencada"), ("LL", "LLUNA", "🌙", "ela doble"),
     ("NY", "MUNTANYA", "⛰️", "ena i grega"),
 ]
 NUMEROS = [
@@ -427,9 +427,9 @@ SOPA_WORDS = {
                 "COCODRIL", "RINOCERONT", "HELICOPTER", "SUBMARI", "TELEVISIO",
                 "FRIGORIFIC", "EXCURSIO", "GUITARRA", "TROMPETA", "VOLCA", "PLANETA",
                 "UNIVERS", "AVENTURA", "PRINCESA", "CAVALLER", "FANTASMA", "ESQUELET",
-                "CARBASSA", "PINGUI", "CANGUR", "GIRASOL", "ARCOIRIS", "TEMPESTA",
+                "CARBASSA", "PINGUI", "CANGUR", "TEMPESTA",
                 "LABERINT", "MISTERI", "DETECTIU", "CIENTIFIC", "ROBOT", "COET",
-                "SATELLIT", "GALAXIA", "MUNTANYA", "ESTRELLA", "FINESTRA", "PAPERERA",
+                "GALAXIA", "MUNTANYA", "ESTRELLA", "FINESTRA", "PAPERERA",
                 "MOTXILLA", "ESTOIG", "LLAPIS", "PISSARRA", "CALCULADORA"],
 }
 # n = mida de la graella, k = paraules per sopa, dirs = direccions en que s'amaguen
@@ -486,15 +486,14 @@ DIBUIXOS = [
     ("🐺", "LLOP"), ("🦅", "ÀGUILA"), ("🦢", "CIGNE"), ("🦂", "ESCORPÍ"),
     ("🥷", "NINJA"), ("🧞", "GENI"), ("👸", "PRINCESA"), ("🤴", "PRÍNCEP"), ("🧛", "VAMPIR"),
     ("🎅", "PARE NOEL"), ("🏎️", "COTXE DE CURSES"), ("🚓", "COTXE DE POLICIA"),
-    ("🚑", "AMBULÀNCIA"), ("🚢", "VAIXELL"), ("🛵", "MOTO"), ("🎡", "NÒRIA"),
-    ("🎢", "MUNTANYA RUSSA"), ("🎮", "VIDEOJOC"),
+    ("🚑", "AMBULÀNCIA"), ("🚢", "VAIXELL"), ("🛵", "MOTO"), ("🎡", "NÒRIA"), ("🎮", "VIDEOJOC"),
 ]
 assert len(set(e for e, _ in DIBUIXOS)) == len(DIBUIXOS), "dibuix repetit"
-# Dibuixos propis: fitxers PNG/JPG a mates/dibuixos/ (contorn negre sobre blanc). El nom del
+# Dibuixos propis: fitxers PNG/JPG a mates/web/juego/dibuixos/ (contorn negre sobre blanc). El nom del
 # fitxer es el titol (rei_lleo.png -> REI LLEO). Es carreguen com a capa de linies.
 def _dibuixos_propis():
     out = []
-    carpeta = BASE_DIR / "dibuixos"
+    carpeta = BASE_DIR / "web" / "juego" / "dibuixos"
     if not carpeta.is_dir():
         return out
     import base64
@@ -513,7 +512,7 @@ def dibuix_font(emoji):
     if emoji.startswith("data:image"):
         return emoji
     hexcode = "-".join(f"{ord(c):04X}" for c in emoji if ord(c) != 0xFE0F)
-    f = BASE_DIR / "dibuixos_svg" / f"{hexcode}.svg"
+    f = BASE_DIR / "web" / "juego" / "dibuixos_svg" / f"{hexcode}.svg"
     if f.is_file():
         import base64
         return "data:image/svg+xml;base64," + base64.b64encode(f.read_bytes()).decode()
@@ -536,7 +535,7 @@ PENJAT_PARAULES = {
     "MENJAR": ["POMA", "PERA", "MEL", "LLET", "SOPA", "PASTÍS", "GALETA", "TARONJA", "MADUIXA",
                "PLÀTAN", "LLIMONA", "CIRERA", "XOCOLATA", "ESPAGUETIS", "MACARRONS",
                "CROQUETA", "ENTREPÀ", "MANDARINA", "SÍNDRIA", "MELÓ", "FORMATGE", "IOGURT",
-               "PIZZA", "TRUITA", "CARBASSA", "PASTANAGA", "ENSALADA", "MAGDALENA", "GELAT",
+               "PIZZA", "TRUITA", "CARBASSA", "PASTANAGA", "AMANIDA", "MAGDALENA", "GELAT",
                "MACEDÒNIA", "HAMBURGUESA", "MANDONGUILLES", "PANELLETS", "MELMELADA", "NECTARINA"],
     "COSA DE CASA": ["TAULA", "CADIRA", "LLIT", "PORTA", "SOFÀ", "CUINA", "FINESTRA", "NEVERA",
                      "DUTXA", "ARMARI", "LÀMPADA", "TOVALLOLA", "RENTADORA", "ESCALA", "COIXÍ",
@@ -547,7 +546,7 @@ PENJAT_PARAULES = {
                   "GLOBUS", "CARAVANA",
                   "MOTOCICLETA", "FORMIGONERA", "EXCAVADORA", "TELEFÈRIC", "PARACAIGUDES"],
     "NATURA": ["SOL", "MAR", "RIU", "LLUNA", "ARBRE", "FLOR", "NEU", "PLUJA", "NÚVOL", "ESTRELLA",
-               "MUNTANYA", "PLATJA", "BOSC", "VOLCÀ", "TEMPESTA", "CASCADA", "PLANETA", "GIRASOL",
+               "MUNTANYA", "PLATJA", "BOSC", "VOLCÀ", "TEMPESTA", "CASCADA", "PLANETA",
                "FULLA", "SORRA", "ROCA", "LLAMP",
                "TERRATRÈMOL", "MARGARIDA", "PRIMAVERA"],
     "ESCOLA": ["LLIBRE", "LLAPIS", "GOMA", "ESTOIG", "MOTXILLA", "PISSARRA", "PAPERERA", "TISORES",

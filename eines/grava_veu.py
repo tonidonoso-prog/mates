@@ -22,6 +22,7 @@ import sys
 import tempfile
 import wave
 
+import piper_2fils  # noqa: F401  (abans de piper: 2 fils i prioritat baixa)
 import numpy as np
 from piper import PiperVoice, SynthesisConfig
 

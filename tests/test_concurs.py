@@ -92,7 +92,7 @@ at = run(AppTest.from_file("app.py", default_timeout=60))
 at.session_state.dies = [ns["avui"]().isoformat()]
 home = [b for b in at.button if b.key == "home_Concurs"][0]
 print("boto de la portada:", home.label)
-assert "NOU" in home.label            # fins al 15 de desembre de 2026
+assert ("NOU" in home.label) == (ns["avui"]() <= ns["NOU_FINS"]["Concurs"])      # l'etiqueta caduca sola
 at.button(key="home_Concurs").click(); run(at)
 # 18 nov 2026: primer es tria jugar sol o en grup (pantalla gran)
 keys = [b.key for b in at.button]

@@ -54,7 +54,7 @@
     if (A.partida && pendent && A.partida.id === pendent) {
       pendent = null;
       comencaPartida(A.partida);
-    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi", "robot", "robot_fi", "sudoku", "sudoku_fi"].indexOf(vista) < 0) {
+    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi", "robot", "robot_fi", "sudoku", "sudoku_fi", "jn", "jn_fi"].indexOf(vista) < 0) {
       const r = document.getElementById("rodet"), y = r ? r.scrollTop : 0;
       pinta();
       if (r) r.scrollTop = y;            // la mateixa pantalla refrescada: no ha de saltar a dalt
@@ -106,6 +106,7 @@
     b.classList.remove("premut"); b.classList.remove("boing"); void b.offsetWidth; b.classList.add("boing");
   }, true));
   document.addEventListener("keydown", (e) => {
+    if (vista === "jn" && J && J.id === "Penjat" && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zç]$/i.test(e.key)) { accioJN("jn_pj", e.key.toUpperCase()); return; }
     const t = /^[0-9]$/.test(e.key) ? e.key : e.key === "Backspace" ? "esborra" : e.key === "Enter" ? "ok" : null;
     if (!t || (vista !== "mates" && vista !== "recta")) return;
     e.preventDefault();           // si no, Enter també premia el botó que tenia el focus i escrivia la xifra un altre cop
@@ -125,11 +126,13 @@
     so("toc");
     if (fa.indexOf("ang_") === 0 && fa !== "ang_inici" && fa !== "ang_cami") { accio(fa, arg); return; }
     if (fa.indexOf("lg_") === 0) { accioLg(fa, arg); return; }          // la veu a iOS només surt dins del toc
+    if (fa.indexOf("jn_") === 0) { accio(fa, arg); return; }           // canvis immediats, i la veu dins del toc
     setTimeout(() => accio(fa, arg), b.classList.contains("resposta") ? 0 : 170);
   });
 
   // ---------------------------------------------------------------- accions
   function accio(fa, arg) {
+    if (/^jn_/.test(fa)) return accioJN(fa, arg);
     if (/^(rb_|sd_)/.test(fa) || fa === "joc_inici") return accioLogica(fa, arg);
     if (fa === "bloc") {
       if (arg === "Concurs") { demana("obre", { bloc: arg }); vista = "categories"; pinta(); }
@@ -139,6 +142,7 @@
       else if (arg === "Llegir") { demana("obre", { bloc: arg }); pintaLlegir(); }
       else if (arg === "Robot") { demana("obre", { bloc: arg }); comencaRobot(); }
       else if (arg === "Sudoku") { demana("obre", { bloc: arg }); comencaSudoku(); }
+      else if (JN[arg]) { demana("obre", { bloc: arg }); comencaJN(arg); }
       else demana("bloc", { bloc: arg });
     } else if (fa === "nivell") {
       if (arg === A.nivell) return;      // tocar el nivell ja triat esborrava la partida
@@ -147,10 +151,13 @@
       else if (vista === "recta") comencaRecta(RT.op);
       else if (vista === "robot") comencaRobot();
       else if (vista === "sudoku") comencaSudoku();
+      else if (vista === "jn") comencaJN(J.id);
       else pinta();
     }
     else if (fa === "op") comencaExercicis(M.joc, arg);
     else if (fa === "repte_altre") comencaExercicis("Repte");
+    else if (fa === "repassa_repte") comencaExercicis(arg, REPASSA);
+    else if (fa === "torna_mates") comencaExercicis(arg);
     else if (fa === "tecla") { if (vista === "recta") teclaRecta(arg); else tecla(arg); }
     else if (fa === "recta_op") comencaRecta(arg);
     else if (fa === "recta_inici") { enviaRecta(); vista = "inici"; pinta(); }
@@ -160,7 +167,7 @@
     else if (fa === "cat") { cat = arg; vista = "temes"; pinta(); }
     else if (fa === "tema") demanaPartida(arg);
     else if (fa === "resposta") respon(+arg);
-    else if (fa === "escolta") parla(textVeu(P.preguntes[P.idx]));
+    else if (fa === "escolta") parlaPregunta(P.preguntes[P.idx]);
     else if (fa === "sortir") { atura(); vista = cat ? "temes" : "categories"; pinta(); }
     else if (fa === "antic") demana("antic");
     else if (fa === "grup") demana("bloc", { bloc: "Concurs" });
@@ -282,10 +289,32 @@
   };
   const REPTE_LEN = 10;
 
+  // REPASSA (22 des 2026): les operacions que ha fallat tornen a sortir fins que les fa bé a la primera. Es desen només en
+  // aquest mòbil (localStorage), sense noms. n = quantes vegades l'ha de fer bé: 2 si no l'ha sabut, 1 si l'ha tret al 2n intent.
+  const CLAU_MT = "am_mates", REPASSA = "Repassa";
+  let MT = null;
+  function mtCarrega() {
+    if (MT) return MT;
+    try { MT = JSON.parse(localStorage.getItem(CLAU_MT) || "null"); } catch (e) { MT = null; }
+    if (!MT || typeof MT !== "object") MT = {};
+    for (const j of ["Mates", "Calcul"]) MT[j] = Array.isArray(MT[j]) ? MT[j].filter((x) => x && Array.isArray(x.p) && typeof x.p[0] === "string" && Number.isFinite(x.p[1])) : [];
+    return MT;
+  }
+  function mtDesa() { try { localStorage.setItem(CLAU_MT, JSON.stringify(MT)); } catch (e) { /* mode privat */ } }
+  const jocDe = (p) => M.joc !== "Repte" ? M.joc : (p[3] === "Càlcul" ? "Mates" : "Calcul");      // les del Repte, al seu joc
+  const mateixa = (a, b) => a[0] === b[0] && (a[2] || "") === (b[2] || "");                        // les piràmides tenen totes el mateix text
+  function mtApunta(p, resultat) {          // resultat: "be" a la primera, "segon" al 2n intent, "no" si no l'ha sabut
+    const d = mtCarrega(), ll = d[jocDe(p)], k = ll.findIndex((x) => mateixa(x.p, p));
+    if (resultat === "be") { if (k < 0) return; ll[k].n -= 1; if (ll[k].n <= 0) ll.splice(k, 1); }
+    else { if (k >= 0) ll.splice(k, 1); ll.unshift({ p: p, n: resultat === "no" ? 2 : 1 }); ll.length = Math.min(ll.length, 30); }
+    mtDesa();
+  }
+
   function comencaExercicis(joc, op) {
     enviaResultats();
     const ops = joc === "Calcul" ? A.calcul_tipus : JOCS[joc].ops;
     op = op || (M && M.joc === joc ? M.op : (ops ? ops[0][0] : ""));
+    if (op === REPASSA && !mtCarrega()[joc].length) op = ops[0][0];
     M = { joc: joc, op: op, cua: [], actual: null, escrit: "", intents: 0,
           punts: M ? M.punts : 0, ratxa: M ? M.ratxa : 0, pendents: [],
           repte: joc === "Repte" ? { i: 0, ok: 0, log: [], t0: performance.now() } : null };
@@ -293,7 +322,7 @@
     vista = "mates";
     pintaMates();
     adalt();                 // si venim de la portada baixada, el joc comença a dalt
-    demanaLot();
+    if (op === REPASSA) seguentMates(); else demanaLot();
   }
   function demanaLot() {
     if (lotDemanat) return;
@@ -305,9 +334,34 @@
   }
   function seguentMates() {
     if (M.repte && M.repte.i >= REPTE_LEN) return informeRepte();
+    if (M.op === REPASSA) {
+      const ll = mtCarrega()[M.joc], ultima = M.actual;
+      // la que acaba de fer no torna a sortir seguida (si n'hi ha d'altres)
+      const cand = ll.filter((x) => !ultima || !mateixa(x.p, ultima));
+      if (!ll.length) return repassaFeta();
+      M.actual = (cand.length ? cand[Math.floor(Math.random() * Math.min(cand.length, 4))] : ll[0]).p; M.escrit = ""; M.intents = 0;
+      return pintaMates();
+    }
     M.actual = M.cua.shift() || null; M.escrit = ""; M.intents = 0;
     if (!M.repte && M.cua.length < 4) demanaLot();
     pintaMates();
+  }
+
+  function repassaFeta() {
+    vista = "informe"; so("festa"); confeti(40);
+    const joc = M.joc; enviaResultats();
+    $app.innerHTML = `
+      <section class="final">
+        <img class="mascota arriba" src="img/mascota.png" alt="">
+        <h1>Tot repassat!</h1>
+        <p class="rec">Ja saps fer totes les que et costaven. 👏</p>
+        <div class="botons">
+          <button class="boto" style="--c:#12A982" data-fa="torna_mates" data-arg="${joc}">Continua jugant</button>
+          <button class="boto" style="--c:#2F8FEA" data-fa="inici">Inici</button>
+        </div>
+      </section>`;
+    M.op = (joc === "Calcul" ? A.calcul_tipus : JOCS[joc].ops)[0][0]; M.actual = null;
+    adalt(); alcada();
   }
 
   function caixaEscrit() {
@@ -326,8 +380,10 @@
   function pintaMates() {
     const J = JOCS[M.joc];
     const ops = M.joc === "Calcul" ? A.calcul_tipus : J.ops;
-    const triaOps = ops ? `<div class="ops${M.joc === "Calcul" ? " moltes" : ""}" role="group" aria-label="Tipus">${ops.map(([op, nom]) =>
-      `<button class="op-tria" aria-pressed="${M.op === op}" data-fa="op" data-arg="${esc(op)}">${esc(nom)}</button>`).join("")}</div>` : "";
+    const nRep = ops ? mtCarrega()[M.joc].length : 0;
+    const xipRep = nRep || M.op === REPASSA ? `<button class="op-tria repassa" aria-pressed="${M.op === REPASSA}" data-fa="op" data-arg="${REPASSA}">🔁 Repassa (${nRep})</button>` : "";
+    const triaOps = ops ? `<div class="ops${M.joc === "Calcul" ? " moltes" : ""}" role="group" aria-label="Tipus">${M.joc === "Calcul" ? xipRep : ""}${ops.map(([op, nom]) =>
+      `<button class="op-tria" aria-pressed="${M.op === op}" data-fa="op" data-arg="${esc(op)}">${esc(nom)}</button>`).join("")}${M.joc === "Calcul" ? "" : xipRep}</div>` : "";
     const p = M.actual;
     const comptador = M.repte ? `<p class="ajuda">Exercici ${Math.min(M.repte.i + 1, REPTE_LEN)} de ${REPTE_LEN}</p>` : "";
     const tecles = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "esborra", "0", "ok"].map((t) =>
@@ -376,7 +432,7 @@
     const bona = +M.escrit === M.actual[1];
     const avis = document.getElementById("avis");
     if (bona) {
-      M.punts += 1; M.ratxa += 1; apunta(true);
+      M.punts += 1; M.ratxa += 1; apunta(true); mtApunta(M.actual, M.intents ? "segon" : "be");
       avis.className = "avis si"; avis.textContent = ["Molt bé!", "Ho has clavat!", "Genial!", "Correcte!"][Math.floor(Math.random() * 4)];
       so("si"); confeti(18);
       document.querySelector(".mates-pregunta").classList.add("encert");
@@ -388,7 +444,7 @@
       const c = document.querySelector(".mates-pregunta"); c.classList.remove("malament"); void c.offsetWidth; c.classList.add("malament");
       M.escrit = ""; const e = document.getElementById("escrit"); e.textContent = "?"; e.classList.add("buit");
     } else {
-      M.ratxa = 0; apunta(false); so("no");
+      M.ratxa = 0; apunta(false); mtApunta(M.actual, "no"); so("no");
       avis.className = "avis no"; avis.textContent = "Era " + M.actual[1] + ". Seguim!";
       const e = document.getElementById("escrit"); e.textContent = M.actual[1]; e.classList.add("solucio");
       M.bloquejat = true;
@@ -415,7 +471,8 @@
         <div class="xips centrat"><span class="xip">🎯 ${pct}%</span><span class="xip">⏱️ ${Math.floor(s / 60)}m ${s % 60}s</span><span class="xip">📈 ${esc(A.nivell)}</span></div>
         <p class="rec">${repassar ? "A repassar: <b>" + repassar + "</b>" : "Cap error. Impecable! ✨"}</p>
         <div class="botons">
-          <button class="boto" style="--c:#12A982" data-fa="repte_altre">Un altre repte</button>
+          <button class="boto" style="--c:#12A982" data-fa="repte_altre">Un altre repte</button>${["Mates", "Calcul"].filter((j) => r.log.some((e) => !e.be && (e.tipus === "Càlcul") === (j === "Mates")) && mtCarrega()[j].length).map((j) =>
+            `<button class="boto" style="--c:#7A5AF0" data-fa="repassa_repte" data-arg="${j}">🔁 Repassa ${j === "Mates" ? "les operacions" : "el càlcul mental"}</button>`).join("")}
           <button class="boto" style="--c:#2F8FEA" data-fa="inici">Inici</button>
         </div>
       </section>`;
@@ -570,7 +627,7 @@
 
   // ---------------------------------------------------------------- partida
   let rellotge = null;
-  function atura() { if (rellotge) clearInterval(rellotge); rellotge = null; if (window.speechSynthesis) speechSynthesis.cancel(); }
+  function atura() { if (rellotge) clearInterval(rellotge); rellotge = null; callaEn(); }
 
   function comencaPartida(p) {
     P = { tema: p.tema, nivell: p.nivell, segons: p.segons, preguntes: p.preguntes, idx: 0, punts: 0, encerts: 0, respostes: [],
@@ -760,8 +817,27 @@
   }
   function callaEn() {
     aturaKaraoke();
-    if (AUDIO) { AUDIO.pause(); AUDIO.removeAttribute("src"); }
+    if (AUDIO) { AUDIO.onended = AUDIO.onerror = null; AUDIO.pause(); AUDIO.removeAttribute("src"); }
     if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+  // KAHOOT: la pregunta i les quatre respostes, amb la veu gravada (veu_kahoot.js diu quins MP3 toquen i en quin ordre).
+  // Si en falta algun (pregunta nova encara sense gravar), ho llegeix sencer la veu del mòbil, com abans.
+  function parlaPregunta(q) {
+    callaEn();
+    const fr = window.VK && window.VEUK && AUDIO ? VK.frases(q) : [];
+    if (!fr.length) return parla(textVeu(q));
+    const cua = []; fr.forEach((f, i) => f.forEach((c, k) => cua.push([VK.fitxer(c), k === 0 && i > 0 ? 330 : 0])));
+    if (window.__dit) window.__dit.push(cua.map((c) => c[0]));
+    cua.slice(1).forEach(([f]) => { const a = new Audio(); a.preload = "auto"; a.src = f; });
+    let i = 0, viu = true;
+    const falla = () => { if (!viu) return; viu = false; AUDIO.onended = AUDIO.onerror = null; AUDIO.removeAttribute("src"); parla(textVeu(q)); };
+    const toca = () => {
+      const f = cua[i][0]; AUDIO.src = f; AUDIO.playbackRate = 1;
+      const pr = AUDIO.play(); if (pr && pr.catch) pr.catch((e) => { if ((e && e.name === "AbortError") || AUDIO.getAttribute("src") !== f) return; falla(); });
+    };
+    const mateix = () => AUDIO.onended === acabat;               // callaEn() treu onended: vol dir que ja no hem de seguir
+    const acabat = () => { i += 1; if (i >= cua.length) { AUDIO.onended = AUDIO.onerror = null; return; } if (cua[i][1]) setTimeout(() => { if (mateix()) toca(); }, cua[i][1]); else toca(); };
+    AUDIO.onended = acabat; AUDIO.onerror = falla; toca();
   }
   function precarrega(t) { const f = t && fitxerVeu(t); if (f) { const a = new Audio(); a.preload = "auto"; a.src = f; } }
   function parlaEn(text, lent, sel) {
@@ -1254,7 +1330,7 @@
     vista = "robot"; nouTaulerRobot(); adalt();
   }
   function nouTaulerRobot() {
-    RB.ronda += 1; RB.t = genRobot(A.nivell); RB.prog = []; RB.pos = Object.assign({}, RB.t.inici);
+    RB.ronda += 1; RB.t = genRobot(A.nivell); RB.prog = []; RB.lloc = 0; RB.pos = Object.assign({}, RB.t.inici);
     RB.poma = false; RB.corrent = false; RB.intents = 0; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set();
     pintaRobot();
   }
@@ -1271,7 +1347,11 @@
       else if (t.poma && !RB.poma && t.poma.x === x && t.poma.y === y) c = "🍎";
       cel += `<div class="rb-cel${RB.rastre.has(k(x, y)) ? " pas" : ""}${i >= 0 ? " arbre" : ""}">${c}</div>`;
     }
-    const prog = RB.prog.map((d, j) => `<span class="rb-ordre${j === RB.pas ? " ara" : ""}${j === RB.xoc ? " mal" : ""}">${RB_DIRS[d][2]}</span>`).join("")
+    // cada fletxa del programa es pot tocar per treure-la; el forat (RB.lloc) és on aniran les fletxes noves (22 des 2026)
+    const mig = RB.lloc < RB.prog.length && !RB.corrent, forat = `<span class="rb-forat" aria-label="Aquí van les fletxes noves"></span>`;
+    const prog = RB.prog.map((d, j) => (mig && j === RB.lloc ? forat : "") + `<button class="rb-ordre${j === RB.pas ? " ara" : ""}${j === RB.xoc ? " mal" : ""}" data-fa="rb_treu" data-arg="${j}"
+        aria-label="Treu la fletxa ${j + 1}: ${RB_DIRS[d][3]}" ${RB.corrent ? "disabled" : ""}>${RB_DIRS[d][2]}</button>`).join("")
+      + (mig ? `<button class="rb-final" data-fa="rb_final" aria-label="Torna a afegir al final">＋</button>` : "")
       || `<span class="rb-buit">Toca les fletxes per fer el camí</span>`;
     const fletxa = (d) => `<button class="rb-fletxa rb-${d}" data-fa="rb_dir" data-arg="${d}" ${RB.corrent ? "disabled" : ""}>
       <span aria-hidden="true">${RB_DIRS[d][2]}</span><small>${RB_DIRS[d][3]}</small></button>`;
@@ -1282,7 +1362,7 @@
       <p class="consigna rb-consigna">${missatge || (t.poma ? "Porta el robot a la ⭐, però abans ha d'agafar la 🍎!" : "Porta el robot fins a l'estrella ⭐. Fes el camí amb les fletxes i prem Endavant!")}</p>
       <div class="rb-tauler" style="--n:${n}">${cel}</div>
       <div class="rb-programa" aria-label="Programa"><div class="rb-ordres">${prog}</div>
-        <button class="rb-esborra" data-fa="rb_esborra" aria-label="Esborra l'última fletxa" ${RB.corrent || !RB.prog.length ? "disabled" : ""}>⌫</button></div>
+        <button class="rb-esborra" data-fa="rb_esborra" aria-label="Esborra la fletxa d'abans" ${RB.corrent || !RB.lloc ? "disabled" : ""}>⌫</button></div>
       <div class="rb-controls">
         <div class="rb-creu">${fletxa("esquerra")}${fletxa("amunt")}${fletxa("avall")}${fletxa("dreta")}
           <button class="rb-fletxa rb-corre" data-fa="rb_corre" ${RB.corrent || !RB.prog.length ? "disabled" : ""}><span aria-hidden="true">▶</span><small>Endavant!</small></button></div>
@@ -1292,7 +1372,7 @@
   function correRobot() {
     if (RB.corrent || !RB.prog.length) return;
     const t = RB.t, n = t.n, k = (p) => p.y * n + p.x;
-    RB.corrent = true; RB.intents += 1; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set([k(t.inici)]);
+    RB.corrent = true; RB.lloc = RB.prog.length; RB.intents += 1; RB.pos = Object.assign({}, t.inici); RB.poma = false; RB.pas = -1; RB.xoc = -1; RB.rastre = new Set([k(t.inici)]);
     pintaRobot("El robot segueix el teu programa…");
     let i = 0;
     const viu = () => RB && vista === "robot" && RB.t === t;
@@ -1304,13 +1384,13 @@
         const arriba = RB.pos.x === t.estrella.x && RB.pos.y === t.estrella.y;
         if (arriba && (!t.poma || RB.poma)) return guanyaRobot();
         so("no");
-        return torna(arriba ? "Has arribat, però falta agafar la 🍎! Canvia el programa." : "El robot no ha arribat a l'estrella. Afegeix o canvia fletxes!");
+        return torna(arriba ? "Has arribat, però falta agafar la 🍎! Canvia el programa." : "El robot no ha arribat a l'estrella. Afegeix fletxes, o toca'n una per treure-la.");
       }
       const [dx, dy] = RB_DIRS[RB.prog[i]], q = { x: RB.pos.x + dx, y: RB.pos.y + dy };
       RB.pas = i;
       if (q.x < 0 || q.y < 0 || q.x >= n || q.y >= n || t.obst.has(k(q))) {
         RB.xoc = i; so("no"); pintaRobot(q.x < 0 || q.y < 0 || q.x >= n || q.y >= n ? "Ups! El robot surt del tauler. Mira la fletxa vermella." : "Ups! Un arbre! Mira la fletxa vermella.");
-        return torna("Xoca a la fletxa vermella. Esborra amb ⌫ fins allà i canvia el camí.");
+        return torna("Xoca a la fletxa vermella. Toca-la per treure-la i posa'n una altra.");
       }
       RB.pos = q; RB.rastre.add(k(q));
       if (t.poma && q.x === t.poma.x && q.y === t.poma.y) RB.poma = true;
@@ -1420,7 +1500,7 @@
 
   // ---- final comú i resultats (van al progrés de la classe com la resta de jocs, sense noms)
   function enviaJoc() {
-    for (const J of [RB, SD]) if (J && J.pendents && J.pendents.length) { demana("resultats", { respostes: J.pendents.slice(0, 20) }); J.pendents = []; }
+    for (const x of [RB, SD, J]) while (x && x.pendents && x.pendents.length) demana("resultats", { respostes: x.pendents.splice(0, 20) });   // Python n'accepta 20 per enviament
   }
   function fiJocLogica(quin) {
     const J = quin === "robot" ? RB : SD, est = J.estrelles.reduce((a, b) => a + b, 0), max = J.estrelles.length * 3;
@@ -1440,14 +1520,453 @@
     so("festa"); confeti(est === max ? 40 : 20);
   }
   function accioLogica(fa, arg) {
-    if (fa === "rb_dir") { if (RB && !RB.corrent && RB.prog.length < RB_MAX && RB_DIRS[arg]) { RB.prog.push(arg); RB.xoc = -1; so("toc"); pintaRobot(); } }
-    else if (fa === "rb_esborra") { if (RB && !RB.corrent) { RB.prog.pop(); RB.xoc = -1; pintaRobot(); } }
+    if (fa === "rb_dir") { if (RB && !RB.corrent && RB.prog.length < RB_MAX && RB_DIRS[arg]) { RB.prog.splice(RB.lloc, 0, arg); RB.lloc += 1; RB.xoc = -1; so("toc"); pintaRobot(); } }
+    else if (fa === "rb_esborra") { if (RB && !RB.corrent && RB.lloc > 0) { RB.lloc -= 1; RB.prog.splice(RB.lloc, 1); RB.xoc = -1; pintaRobot(); } }
+    else if (fa === "rb_treu") { if (RB && !RB.corrent && RB.prog[+arg]) { RB.prog.splice(+arg, 1); RB.lloc = +arg; RB.xoc = -1;
+      pintaRobot(RB.lloc < RB.prog.length ? "Ara posa la fletxa bona: anirà al forat groc." : ""); } }
+    else if (fa === "rb_final") { if (RB && !RB.corrent) { RB.lloc = RB.prog.length; pintaRobot(); } }
     else if (fa === "rb_corre") correRobot();
     else if (fa === "rb_nou") comencaRobot();
     else if (fa === "sd_cel") { if (SD) { SD.sel = +arg; SD.mal = -1; pintaSudoku(); } }
     else if (fa === "sd_dib") { if (SD) posaSudoku(+arg); }
     else if (fa === "sd_nou") comencaSudoku();
-    else if (fa === "joc_inici") { enviaJoc(); RB = null; SD = null; vista = "inici"; pinta(); }
+    else if (fa === "joc_inici") { enviaJoc(); callaEn(); RB = null; SD = null; J = null; vista = "inici"; pinta(); }
+  }
+
+  // ================================================================ ELS JOCS D'ABANS, AMB LA CARA NOVA (22 des 2026)
+  // Memory, Penjat, Sopa, Lectura, Lletres, Coloreja i Monstre golut. Abans s'obrien amb la pantalla antiga de Streamlit.
+  // Les dades surten de app.py (eines/exporta_jocs.py -> jocs_dades.js). Una sola vista ("jn") i un sol estat (J): cada
+  // temporitzador comprova que J (o la ronda J.r) és el MATEIX, si no «Inici» just després d'acabar tornava al joc.
+  const DJ = window.JOCS || {};
+  let J = null;
+  const atzar = (v) => v[Math.floor(Math.random() * v.length)];
+  const mostra_ = (v, n) => barreja(v).slice(0, n);
+  const $1 = (sel) => document.querySelector(sel);
+  function capJN(xip, senseNivell, extra) {
+    const D = JN[J.id];
+    return `<nav class="navegacio joc-compacte">${botoInici("joc_inici")}${senseNivell ? (extra || "") : nivells()}</nav>
+      <div class="barra"><img class="mini" src="${img(D.img)}" alt=""><h1>${D.titol}</h1>
+        <span class="xips">${xip ? `<span class="xip" id="jn-xip">${xip}</span><button class="xip jn-altra" data-fa="jn_nou" aria-label="Comença de nou">🔁</button>` : ""}</span></div>`;
+  }
+  function comencaJN(id) {
+    enviaJoc();
+    J = { id: id, estrelles: [], pendents: [], ronda: 0 };
+    vista = "jn"; JN[id].comenca(); adalt();
+  }
+  // quan toca, i només si encara som a la mateixa partida i ronda
+  function despres(ms, f) { const j = J, r = J.r; setTimeout(() => { if (J === j && J.r === r && vista === "jn") f(); }, ms); }
+  function fiJN(titol, detall) {
+    const j = J, est = j.estrelles.reduce((a, b) => a + b, 0), max = j.estrelles.length * 3;
+    enviaJoc(); vista = "jn_fi";
+    $app.innerHTML = `
+      <section class="final">
+        <img class="mascota" src="${img(JN[j.id].img)}" alt="">
+        <h1>${titol}</h1>
+        <p class="estrelles-grans" aria-label="${est} estrelles de ${max}">⭐ ${est} <span>/ ${max}</span></p>
+        <p class="rec">${detall}</p>
+        <div class="botons-final">
+          <button class="boto" style="--c:#7A5AF0" data-fa="jn_nou">Una altra!</button>
+          <button class="boto secundari" data-fa="joc_inici">Inici</button></div>
+      </section>`;
+    adalt(); alcada(); so("festa"); confeti(est === max ? 40 : 20);
+  }
+  // alçada que queda per al tauler: des d'on comença fins a baix de la pantalla, menys el que hi va a sota
+  const espai = (el, sota, minim) => Math.max(minim, window.innerHeight - (el.getBoundingClientRect().top + (document.getElementById("rodet") || { scrollTop: 0 }).scrollTop) - sota);
+  window.addEventListener("resize", () => { if (vista === "jn" && J && JN[J.id].mida) JN[J.id].mida(); });
+
+  const JN = {
+    // -------------------------------------------------------------- MEMORY
+    Memory: {
+      titol: "Memory", img: "memory",
+      comenca() {
+        const n = DJ.MEMORY_CFG[A.nivell].n, tema = atzar(Object.keys(DJ.MEMORY_SETS)), d = mostra_(DJ.MEMORY_SETS[tema], n);
+        Object.assign(J, { r: {}, n, tema, cartes: barreja(d.concat(d)), obertes: [], fetes: 0, intents: 0, tanca: null });
+        $app.innerHTML = capJN(`<span id="mm-fetes">0</span> / ${n}`) + `
+          <p class="consigna jn-consigna">Toca dues cartes i troba les parelles iguals.</p>
+          <div class="mm-taula" id="mm">${J.cartes.map((c, k) => `<button class="mm-carta" data-fa="jn_mm" data-arg="${k}" aria-label="Carta ${k + 1}">
+            <span class="mm-dins"><span class="mm-dors">?</span><span class="mm-cara"></span></span></button>`).join("")}</div>`;
+        this.mida(); alcada();
+      },
+      mida() {
+        const t = document.getElementById("mm"); if (!t) return;
+        const W = Math.min(t.parentElement.clientWidth - 32, 640), H = espai(t, 24, 200), n = J.cartes.length, g = 8;
+        let millor = { c: 4, m: 0 };
+        for (const c of [3, 4, 5, 6, 8]) { const f = Math.ceil(n / c), m = Math.min((W - g * (c - 1)) / c, (H - g * (f - 1)) / f, 128); if (n % c === 0 && m > millor.m) millor = { c, m }; }
+        t.style.setProperty("--m", Math.floor(millor.m) + "px"); t.style.gridTemplateColumns = `repeat(${millor.c}, ${Math.floor(millor.m)}px)`;
+      },
+      posa(k, obre) {
+        const b = document.querySelectorAll(".mm-carta")[k]; if (!b) return;
+        if (obre) b.querySelector(".mm-cara").textContent = J.cartes[k];
+        b.classList.toggle("girada", obre); b.classList.toggle("tapada", !obre); b.setAttribute("aria-label", `Carta ${k + 1}` + (obre ? ": " + J.cartes[k] : ""));
+      },
+      tancaDues() { if (J.tanca) clearTimeout(J.tanca); J.tanca = null; J.obertes.forEach((k) => this.posa(k, false)); J.obertes = []; },
+      toca(k) {
+        const b = document.querySelectorAll(".mm-carta")[k]; if (!b || b.classList.contains("feta")) return;
+        if (J.tanca) { const era = J.obertes.indexOf(k) >= 0; this.tancaDues(); if (era) return; }   // no cal esperar que es girin soles
+        if (J.obertes.indexOf(k) >= 0) return;
+        this.posa(k, true); J.obertes.push(k);
+        if (J.obertes.length < 2) return;
+        J.intents += 1;
+        const [a, c] = J.obertes, j = J;
+        if (J.cartes[a] === J.cartes[c]) {
+          J.obertes = []; J.fetes += 1; so("si"); document.getElementById("mm-fetes").textContent = J.fetes;
+          for (const x of [a, c]) document.querySelectorAll(".mm-carta")[x].classList.add("feta");
+          if (J.fetes === J.n) {
+            const est = J.intents <= J.n * 2 ? 3 : J.intents <= J.n * 2.8 ? 2 : 1;
+            J.estrelles.push(est); J.pendents.push(true); confeti(20);
+            despres(1100, () => fiJN("Totes les parelles!", `${J.n} parelles en ${J.intents} intents`));
+          }
+        } else J.tanca = setTimeout(() => { if (J === j) this.tancaDues(); }, 1100);
+      },
+    },
+
+    // -------------------------------------------------------------- PENJAT: 5 paraules; els accents no compten (À = A)
+    Penjat: {
+      titol: "Penjat", img: "penjat", RONDES: 5,
+      base: (ch) => ({ "À": "A", "È": "E", "É": "E", "Í": "I", "Ï": "I", "Ò": "O", "Ó": "O", "Ú": "U", "Ü": "U" }[ch] || ch),
+      comenca() { J.vistes = []; this.nova(); },
+      nova() {
+        const c = DJ.PENJAT_CFG[A.nivell], tot = [];
+        for (const [cat, ws] of Object.entries(DJ.PENJAT_PARAULES)) for (const w of ws) if (w.length >= c.llarg[0] && w.length <= c.llarg[1] && J.vistes.indexOf(w) < 0) tot.push([w, cat]);
+        const [w, cat] = atzar(tot);
+        J.vistes.push(w); J.ronda += 1;
+        J.r = { w, cat, vides: c.errors, max: c.errors, pista: c.pista, dites: new Set(c.destapa === "primera" ? [this.base(w[0])] : []), fi: false, msg: "" };
+        this.pinta();
+      },
+      pinta() {
+        const r = J.r, errors = r.max - r.vides, parts = 8 - r.max + errors, n = r.w.length;
+        const P_ = ["M14 140H100", "M36 140V12", "M34 12H107", "M106 12V30", "C", "M106 60V100", "M84 80L106 68L128 80", "M90 128L106 100L122 128"];
+        const dib = P_.map((d, i) => d === "C" ? `<g class="pj-cap${i < parts ? " on" : ""}"><circle cx="106" cy="45" r="15"/><path d="M100 43v1M112 43v1M100 ${r.vides ? 51 : 53}q6 ${r.vides ? 0 : -5} 12 0"/></g>`
+          : `<path class="${i > 4 ? "pj-cos" : "pj-fusta"}${i < parts ? " on" : ""}" d="${d}"/>`).join("");
+        const perdut = r.fi && !r.vides;
+        $app.innerHTML = capJN(`${J.ronda} / ${this.RONDES}`) + `
+          <div class="pj-dalt"><svg class="pj-dibuix" viewBox="0 0 150 150" aria-hidden="true">${dib}</svg>
+            <div class="pj-info"><span class="pj-pista">${r.pista ? "Pista: <b>" + esc(r.cat.toLowerCase()) + "</b>" : `Sense pista · <b>${n} lletres</b>`}</span>
+              <span class="pj-vides" aria-label="${r.vides} vides">${"❤️".repeat(r.vides)}<i>${"❤️".repeat(errors)}</i></span>
+              <span class="pj-msg${perdut ? " no" : r.fi ? " si" : ""}">${r.msg || "Quina paraula és?"}</span></div></div>
+          <div class="pj-paraula" style="--l:${n}" aria-label="Paraula de ${n} lletres">${[...r.w].map((ch) => {
+            const v = r.dites.has(this.base(ch)); return `<span class="pj-lletra${v ? " vista" : perdut ? " perduda" : ""}">${v || perdut ? ch : ""}</span>`; }).join("")}</div>
+          <div class="pj-teclat">${[..."ABCÇDEFGHIJKLMNOPQRSTUVWXYZ"].map((l) => { const d = r.dites.has(l), hi = d && [...r.w].some((ch) => this.base(ch) === l);
+            return `<button class="pj-tecla${d ? (hi ? " be" : " mal") : ""}" data-fa="jn_pj" data-arg="${l}" ${d || r.fi ? "disabled" : ""}>${l}</button>`; }).join("")}</div>`;
+        alcada();
+      },
+      toca(l) {
+        const r = J.r; if (r.fi || r.dites.has(l)) return;
+        r.dites.add(l);
+        const hi = [...r.w].filter((ch) => this.base(ch) === l).length;
+        if (hi) r.msg = hi === 1 ? `Sí! Hi ha una ${l}.` : `Sí! Hi ha ${hi} ${l}.`;
+        else { r.vides -= 1; r.msg = `No hi ha cap ${l}.`; }
+        const guanya = [...r.w].every((ch) => r.dites.has(this.base(ch)));
+        if (guanya || !r.vides) {
+          r.fi = true; const errors = r.max - r.vides;
+          r.msg = guanya ? "L'has endevinada!" : "Era aquesta. La propera segur!";
+          J.estrelles.push(!guanya ? 0 : errors <= 1 ? 3 : errors <= 4 ? 2 : 1); J.pendents.push(guanya);
+          if (guanya) confeti(18);
+          parlaCa(r.w.toLowerCase());                 // dins del toc: a iOS la veu només surt així
+        } else so(hi ? "si" : "no");
+        this.pinta();
+        if (r.fi) despres(guanya ? 1900 : 2900, () => { if (J.ronda >= this.RONDES) { const be = J.estrelles.filter(Boolean).length; fiJN(be ? "Molt bé!" : "Bona feina!", `${be} de ${this.RONDES} paraules endevinades`); } else this.nova(); });
+      },
+    },
+
+    // -------------------------------------------------------------- SOPA DE LLETRES: arrossegant el dit, o tocant la primera i l'última lletra
+    Sopa: {
+      titol: "Sopa de lletres", img: "sopa",
+      DIRS8: [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]],
+      genera(nivell) {
+        const c = DJ.SOPA_CFG[nivell], n = c.n, inv = (w) => [...w].reverse().join("");
+        const cops = (g, w) => { let k = 0; for (let f = 0; f < n; f++) for (let x = 0; x < n; x++) for (const [df, dx] of this.DIRS8) {
+          const uf = f + df * (w.length - 1), ux = x + dx * (w.length - 1);
+          if (uf < 0 || ux < 0 || uf >= n || ux >= n) continue;
+          let i = 0; while (i < w.length && g[f + df * i][x + dx * i] === w[i]) i++;
+          if (i === w.length) k++; } return k; };
+        for (let t = 0; t < 400; t++) {
+          const ws = [];
+          for (const w of barreja(DJ.SOPA_WORDS[nivell].filter((x) => x.length <= n))) {
+            if (ws.some((o) => o.includes(w) || o.includes(inv(w)) || w.includes(o) || w.includes(inv(o)))) continue;
+            ws.push(w); if (ws.length === c.k) break;
+          }
+          const g = [...Array(n)].map(() => Array(n).fill(null)), lloc = {};
+          const ok = ws.slice().sort((a, b) => b.length - a.length).every((w) => {
+            for (let i = 0; i < 300; i++) {
+              const [df, dx] = atzar(c.dirs), f = Math.floor(Math.random() * n), x = Math.floor(Math.random() * n), L_ = w.length - 1;
+              if (f + df * L_ < 0 || f + df * L_ >= n || x + dx * L_ < 0 || x + dx * L_ >= n) continue;
+              if (![...w].every((ch, j) => { const v = g[f + df * j][x + dx * j]; return v === null || v === ch; })) continue;
+              [...w].forEach((ch, j) => { g[f + df * j][x + dx * j] = ch; }); lloc[w] = [f, x]; return true;
+            }
+            return false;
+          });
+          if (!ok) continue;
+          for (const fila of g) for (let i = 0; i < n; i++) if (fila[i] === null) fila[i] = atzar(DJ.SOPA_FARCIT);
+          if (ws.every((w) => cops(g, w) === 1)) return { n, g, ws: ws.sort((a, b) => a.localeCompare(b)), lloc };
+        }
+        return null;
+      },
+      comenca() {
+        J.r = Object.assign(this.genera(A.nivell), { fetes: [], pistes: 0, ancora: null, linia: [] });
+        const r = J.r;
+        $app.innerHTML = capJN(`<span id="sp-fetes">0</span> / ${r.ws.length}`) + `
+          <div class="sp-llista" id="sp-llista">${r.ws.map((w) => `<span class="sp-paraula" data-w="${w}">${w}</span>`).join("")}</div>
+          <div class="sp-graella" id="sp" style="--n:${r.n}"><svg id="sp-marques" viewBox="0 0 ${r.n} ${r.n}" aria-hidden="true"></svg>
+            ${r.g.map((f) => f.map((ch) => `<span class="sp-cel">${ch}</span>`).join("")).join("")}</div>
+          <div class="sp-peu"><p class="sp-msg" id="sp-msg">Passa el dit per sobre de cada paraula.</p>
+            <button class="sp-pista" data-fa="jn_sp_pista">💡 Pista</button></div>`;
+        const t = document.getElementById("sp"); let ini = null, mogut = false;
+        const cel = (e) => { const q = t.getBoundingClientRect(), x = Math.floor((e.clientX - q.left) / q.width * r.n), f = Math.floor((e.clientY - q.top) / q.height * r.n);
+          return { f: Math.max(0, Math.min(r.n - 1, f)), x: Math.max(0, Math.min(r.n - 1, x)) }; };
+        t.addEventListener("pointerdown", (e) => { if (J.r !== r || r.fi) return; e.preventDefault(); ini = cel(e); mogut = false;
+          try { t.setPointerCapture(e.pointerId); } catch (x) { /* proves */ } if (!r.ancora) this.marca([ini]); });
+        t.addEventListener("pointermove", (e) => { if (!ini) return; const c = cel(e); if (c.f !== ini.f || c.x !== ini.x) mogut = true; if (mogut) { r.ancora = null; this.marca(this.recta(ini, c)); } });
+        t.addEventListener("pointerup", (e) => { if (!ini) return; const c = cel(e), i0 = ini; ini = null;
+          if (mogut) { this.prova(this.recta(i0, c)); return; }
+          if (r.ancora) { const a = r.ancora; r.ancora = null; if (a.f === c.f && a.x === c.x) this.marca([]); else this.prova(this.recta(a, c)); }
+          else { r.ancora = c; this.marca([c]); this.diu("Ara toca l'última lletra de la paraula."); } });
+        t.addEventListener("pointercancel", () => { ini = null; this.marca([]); });
+        this.mida(); alcada();
+      },
+      diu(t, cls) { const m = document.getElementById("sp-msg"); if (m) { m.textContent = t; m.className = "sp-msg " + (cls || ""); } },
+      // el dit d'un nen no va recte: la línia s'enganxa a la direcció bona més propera
+      recta(a, b) {
+        const df = b.f - a.f, dx = b.x - a.x, L_ = Math.max(Math.abs(df), Math.abs(dx)); if (!L_) return [a];
+        const pas = A.nivell === "Fàcil" ? Math.PI / 2 : Math.PI / 4, ang = Math.round(Math.atan2(df, dx) / pas) * pas, sf = Math.round(Math.sin(ang)), sx = Math.round(Math.cos(ang)), out = [];
+        for (let i = 0; i <= L_; i++) { const f = a.f + sf * i, x = a.x + sx * i; if (f < 0 || x < 0 || f >= J.r.n || x >= J.r.n) break; out.push({ f, x }); }
+        return out;
+      },
+      traca_: (l, c, cls) => `<line class="${cls}" x1="${l[0].x + .5}" y1="${l[0].f + .5}" x2="${l[l.length - 1].x + .501}" y2="${l[l.length - 1].f + .5}" stroke="${c}"/>`,
+      marca(l) {
+        J.r.linia = l; const s = document.getElementById("sp-marques"); if (!s) return;
+        s.innerHTML = J.r.fetes.map((x, i) => this.traca_(x.l, COLORS[i % COLORS.length], "feta")).join("") + (l.length ? this.traca_(l, "#FFC53D", "ara") : "");
+      },
+      prova(l) {
+        const r = J.r; if (r.fi) return;
+        const s = l.map((p) => r.g[p.f][p.x]).join(""), inv = [...s].reverse().join("");
+        const w = r.ws.find((x) => (x === s || x === inv) && !r.fetes.some((y) => y.w === x));
+        if (!w) { this.marca([]); if (l.length > 1) { so("no"); this.diu(r.fetes.some((y) => y.w === s || y.w === inv) ? "Aquesta ja la tens!" : `«${s}» no és a la llista. Torna-hi!`); } return; }
+        r.fetes.push({ w, l }); this.marca([]); so("si");
+        $1(`.sp-paraula[data-w="${w}"]`).classList.add("trobada"); document.getElementById("sp-fetes").textContent = r.fetes.length;
+        const q = r.ws.length - r.fetes.length;
+        this.diu(q ? (q === 1 ? "Molt bé! Només en queda una." : `Molt bé! En queden ${q}.`) : "Les has trobat totes!", "si");
+        if (!q) { r.fi = true; confeti(24); J.estrelles.push(r.pistes === 0 ? 3 : r.pistes <= 2 ? 2 : 1); J.pendents.push(true);
+          despres(1500, () => fiJN("Sopa acabada!", `${r.ws.length} paraules trobades${r.pistes ? ` amb ${r.pistes} ${r.pistes === 1 ? "pista" : "pistes"}` : " sense cap pista"}`)); }
+      },
+      pista() {
+        const r = J.r; if (r.fi) return; const w = r.ws.find((x) => !r.fetes.some((y) => y.w === x)); r.pistes += 1;
+        const [f, x] = r.lloc[w], c = document.querySelectorAll(".sp-cel")[f * r.n + x];
+        document.querySelectorAll(".sp-cel.pista").forEach((e) => e.classList.remove("pista")); void c.offsetWidth; c.classList.add("pista");
+        this.diu(`${w} comença a la lletra que fa pampallugues.`);
+      },
+      mida() { const t = document.getElementById("sp"); if (!t) return; const w = Math.floor(Math.min(t.parentElement.clientWidth - 32, espai(t, 62, 250), 560)); t.style.width = w + "px"; t.style.setProperty("--c", w / J.r.n + "px"); },
+    },
+
+    // -------------------------------------------------------------- LECTURA: carrera. Llegeixes en veu alta i toques «Llegit!»
+    Lectura: {
+      titol: "Lectura", img: "lectura", PASSOS: 9,
+      cotxe: (c) => `<svg viewBox="0 0 84 40" aria-hidden="true"><path d="M4 28q0-9 10-10l12-2 9-9q3-3 8-3h9q6 0 9 5l5 8 10 2q6 2 6 9v3q0 3-4 3H8q-4 0-4-4z" fill="${c}"/><path d="M33 16l6-6q2-2 5-2h3v8zM51 8h2q3 0 5 3l3 5H51z" fill="#fff" opacity=".85"/><path d="M8 22h12M66 21h10" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/><g fill="#3B2A5C"><circle cx="21" cy="32" r="7.5"/><circle cx="64" cy="32" r="7.5"/></g><g fill="#fff"><circle cx="21" cy="32" r="3"/><circle cx="64" cy="32" r="3"/></g></svg>`,
+      comenca() {
+        J.cua = mostra_(DJ.LECTURA_WORDS[A.nivell], this.PASSOS + 6); J.jo = 0; J.rival = 0; J.passos = 0; J.sentides = 0; J.r = {};
+        const pista = (id, c, nom) => `<div class="lc-carril"><span class="lc-nom">${nom}</span><div class="lc-via"><span class="lc-cotxe" id="${id}">${this.cotxe(c)}</span></div><span class="lc-meta" aria-hidden="true">🏁</span></div>`;
+        $app.innerHTML = capJN(`<span id="lc-n">1</span> / ${this.PASSOS}`) + `
+          <div class="lc-pista">${pista("lc-jo", "#F2544A", "Tu")}${pista("lc-rival", "#2F8FEA", "Rival")}</div>
+          <div class="lc-targeta"><p class="lc-paraula text-llegir" id="lc-paraula"></p></div>
+          <p class="consigna jn-consigna" id="lc-msg">Llegeix-ho en veu alta i toca «Llegit!».</p>
+          <div class="lc-botons"><button class="altaveu" data-fa="jn_lc_escolta" aria-label="Escolta-ho">🔊</button>
+            <button class="boto lc-llegit" style="--c:#12A982" data-fa="jn_lc">Llegit!</button></div>`;
+        this.seguent(); alcada();
+      },
+      seguent() { J.paraula = J.cua.shift(); J.t0 = performance.now(); J.r = {}; const e = document.getElementById("lc-paraula"); e.textContent = J.paraula; e.classList.toggle("llarga", J.paraula.length > 12);
+        e.classList.remove("entra"); void e.offsetWidth; e.classList.add("entra"); document.getElementById("lc-n").textContent = Math.min(J.passos + 1, this.PASSOS); },
+      llegit() {
+        if (J.fi) return;
+        const t = (performance.now() - J.t0) / 1000, n = J.paraula.length, [b, l] = DJ.LECTURA_RITME[A.nivell], rapid = t < Math.max(.7, .16 * n);
+        if (t < .35) return;                              // segon toc d'un doble toc
+        J.passos += 1; J.jo = J.passos * 10; J.rival += rapid ? 12 : Math.min(16, Math.max(3, 10 * t / (b + l * n)));
+        const pos = (id, v) => { document.getElementById(id).style.setProperty("--p", Math.min(1, v / 90)); };
+        pos("lc-jo", J.jo); pos("lc-rival", J.rival);
+        document.getElementById("lc-msg").textContent = rapid ? "Que ràpid! Llegeix-ho en veu alta, sense pressa." : atzar(["Molt bé! Una altra.", "Endavant!", "Així es fa!", "Molt ben llegit!"]);
+        so(rapid ? "toc" : "si");
+        if (J.jo >= 90 || J.rival >= 90) {
+          const guanya = J.jo >= 90; J.fi = true; J.pendents.push(guanya); J.estrelles.push(!guanya ? 1 : J.rival < 72 ? 3 : 2);
+          if (guanya) confeti(20);
+          despres(1100, () => fiJN(guanya ? "Has guanyat la cursa!" : "El rival ha arribat primer", guanya ? "Molt ben llegit! 🏁" : "Llegeix-ho en veu alta, a poc a poc, i guanyaràs!"));
+          return;
+        }
+        this.seguent();
+      },
+    },
+
+    // -------------------------------------------------------------- LLETRES I NÚMEROS: resseguir amb el dit
+    Lletres: {
+      titol: "Lletres i números", img: "lletres", GRUIXOS: [16, 26, 9],
+      comenca() { J.set = "ABECEDARI"; J.i = 0; J.g = 0; J.fetes = {}; this.pinta(); },
+      llista() { return DJ[J.set]; },
+      pinta() {
+        const l = this.llista(), [glif, paraula, dib] = l[J.i], num = J.set === "NUMEROS"; J.r = { traces: [], punts: [], fet: false };
+        $app.innerHTML = capJN("", true, `<div class="nivells">${[["ABECEDARI", "Lletres"], ["NUMEROS", "Números"]].map(([id, t]) => `<button data-fa="jn_ll_set" data-arg="${id}" aria-pressed="${J.set === id}">${t}</button>`).join("")}</div>`) + `
+          <div class="ll-tira" id="ll-tira" role="group" aria-label="Tria">${l.map((x, k) => `<button data-fa="jn_ll_tria" data-arg="${k}" aria-pressed="${k === J.i}" class="${J.fetes[J.set + k] ? "feta" : ""}">${x[0]}</button>`).join("")}</div>
+          <p class="ll-peu">${num ? `<b>${paraula.toLowerCase()}</b> <span class="ll-pomes">${dib}</span>` : `<b>${glif}</b> de <b>${paraula.toLowerCase()}</b> ${dib}`}</p>
+          <div class="ll-full" id="ll-full"><canvas id="ll" aria-label="Ressegueix ${num ? "el número" : "la lletra"} ${glif} amb el dit"></canvas><span class="ll-msg" id="ll-msg" aria-live="polite"></span></div>
+          <div class="ll-eines"><button class="eina" data-fa="jn_ll_mou" data-arg="-1" aria-label="Anterior">‹</button>
+            <button class="eina" data-fa="jn_ll_veu"><span>🔊</span>Escolta</button>
+            <button class="eina" data-fa="jn_ll_gruix"><span class="punt" style="--g:${[14, 22, 8][J.g]}px"></span>Gruix</button>
+            <button class="eina" data-fa="jn_ll_net"><span>🧽</span>Esborra</button>
+            <button class="eina seg" data-fa="jn_ll_mou" data-arg="1" aria-label="Següent">›</button></div>`;
+        const t = document.getElementById("ll-tira"), s = t.querySelector('[aria-pressed="true"]'); t.scrollLeft = s.offsetLeft - t.clientWidth / 2 + s.clientWidth / 2;
+        this.llenç(); this.mida(); alcada();
+        const r = J.r; if (document.fonts && document.fonts.load) document.fonts.load("40px Andika", "Aa").then(() => { if (J && J.r === r && vista === "jn") this.mida(); });
+      },
+      llenç() {
+        const c = document.getElementById("ll"), r = J.r; let pinta = null;
+        const pos = (e) => { const q = c.getBoundingClientRect(); return { x: e.clientX - q.left, y: e.clientY - q.top }; };
+        c.addEventListener("pointerdown", (e) => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) { /* proves */ } pinta = { w: this.GRUIXOS[J.g], p: [pos(e)] }; r.traces.push(pinta); this.cobreix(pinta); this.dibuixa(); });
+        c.addEventListener("pointermove", (e) => { if (!pinta) return; const p = pos(e), u = pinta.p[pinta.p.length - 1], d = Math.hypot(p.x - u.x, p.y - u.y), n = Math.max(1, Math.ceil(d / 6));
+          for (let i = 1; i <= n; i++) { pinta.p.push({ x: u.x + (p.x - u.x) * i / n, y: u.y + (p.y - u.y) * i / n }); this.cobreix(pinta); } this.dibuixa(); });
+        for (const ev of ["pointerup", "pointercancel"]) c.addEventListener(ev, () => { pinta = null; });
+      },
+      mida() {
+        const c = document.getElementById("ll"); if (!c) return; const r = J.r, f = c.parentElement, w = f.clientWidth, h = Math.min(Math.floor(espai(f, 84, 170)), 460), d = window.devicePixelRatio || 1;
+        c.style.width = w + "px"; c.style.height = h + "px"; c.width = w * d; c.height = h * d; c.getContext("2d").setTransform(d, 0, 0, d, 0, 0);
+        // punts de la lletra que cal cobrir (una mostra cada 7 px): amb el 85 % resseguit, «Molt bé!»
+        const o = document.createElement("canvas"); o.width = w; o.height = h; const x = o.getContext("2d", { willReadFrequently: true }); this.lletra(x, w, h, "#000", true);
+        const px = x.getImageData(0, 0, w, h).data; r.punts = []; for (let y = 3; y < h; y += 7) for (let q = 3; q < w; q += 7) if (px[(y * w + q) * 4 + 3] > 128) r.punts.push({ x: q, y, ok: false });
+        r.traces.forEach((t) => t.p.forEach((p) => this.cobreix({ w: t.w, p: [p] }, true)));
+        this.dibuixa();
+      },
+      lletra(x, w, h, color, ple) {
+        const g = this.llista()[J.i][0], t = J.set === "NUMEROS" ? g : g + " " + g.toLowerCase(); let px = h * .8; const font = () => { x.font = `${px}px Andika, "Trebuchet MS", sans-serif`; };
+        x.textAlign = "center"; x.textBaseline = "alphabetic"; font(); let m = x.measureText(t);       // que hi càpiga tota, també la cua de la ç, la j o la g
+        while ((m.width > w - 44 || m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > h - 40) && px > 14) { px -= 2; font(); m = x.measureText(t); }
+        const y = h / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+        x.fillStyle = color; x.fillText(t, w / 2, y); if (ple) return;
+        x.strokeStyle = "#8F7FC4"; x.lineWidth = 2; x.setLineDash([8, 7]); x.strokeText(t, w / 2, y); x.setLineDash([]);
+      },
+      cobreix(t, callat) {
+        const r = J.r, p = t.p[t.p.length - 1], d = t.w / 2 + 8; for (const q of r.punts) if (!q.ok && Math.abs(q.x - p.x) < d && Math.abs(q.y - p.y) < d) q.ok = true;
+        if (callat || r.fet || !r.punts.length || r.punts.filter((q) => q.ok).length < r.punts.length * .85) return;
+        r.fet = true; const k = J.set + J.i; if (!J.fetes[k]) { J.fetes[k] = true; J.pendents.push(true); }
+        so("si"); confeti(18); document.getElementById("ll-msg").textContent = "Molt bé! 🎉"; const b = document.querySelectorAll("#ll-tira button")[J.i]; if (b) b.classList.add("feta");
+      },
+      dibuixa() {
+        const c = document.getElementById("ll"); if (!c) return; const x = c.getContext("2d"), w = c.clientWidth, h = c.clientHeight; x.clearRect(0, 0, w, h);
+        x.strokeStyle = "#E3F3FC"; x.lineWidth = 2; for (const f of [.22, .5, .78]) { x.beginPath(); x.moveTo(12, h * f); x.lineTo(w - 12, h * f); x.stroke(); }
+        this.lletra(x, w, h, "#DCD3F2"); x.strokeStyle = "#F2544A"; x.lineCap = x.lineJoin = "round";
+        for (const t of J.r.traces) { x.lineWidth = t.w; x.beginPath(); t.p.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); if (t.p.length === 1) x.lineTo(t.p[0].x + .1, t.p[0].y); x.stroke(); }
+      },
+      vesA(k) { const n = this.llista().length; J.i = (k + n) % n; callaEn(); this.pinta(); },
+    },
+
+    // -------------------------------------------------------------- COLOREJA: tria un dibuix i pinta'l
+    Colors: {
+      titol: "Coloreja", img: "colors", S: 640, GRUIXOS: [28, 54, 14],
+      COLORS: ["#EE5253", "#FF9F43", "#FECA57", "#20BF6B", "#7BED9F", "#48DBFB", "#1E90FF", "#5F27CD", "#A55EEA", "#FF6B81", "#FFC0CB", "#D2B48C", "#8B4513", "#95A5A6", "#2D3436", "#FFFFFF"],
+      comenca() { J.color = this.COLORS[0]; J.g = 0; J.fets = new Map(); this.galeria(); },
+      galeria() {
+        J.r = {}; J.i = null;
+        $app.innerHTML = capJN("", true) + `<p class="consigna jn-consigna">Quin dibuix vols pintar?</p>
+          <div class="cl-galeria"><button class="cl-mini sorpresa" data-fa="jn_cl_tria" data-arg="-1"><span>🎲</span>Sorpresa</button>${DJ.DIBUIXOS.map(([f, nom], k) =>
+            `<button class="cl-mini" data-fa="jn_cl_tria" data-arg="${k}"><img src="${f}" alt="" loading="lazy" width="72" height="72">${esc(nom)}</button>`).join("")}</div>`;
+        adalt(); alcada();
+      },
+      obre(k) {
+        const D = DJ.DIBUIXOS; if (k < 0) { const nous = D.map((_, i) => i).filter((i) => !J.fets.has(i)); k = atzar(nous.length ? nous : D.map((_, i) => i)); }
+        J.i = k; J.r = { historial: [], pintat: false }; const [f, nom] = D[k];
+        $app.innerHTML = `<nav class="navegacio joc-compacte">${botoInici("joc_inici")}<button class="nav" data-fa="jn_cl_galeria"><span aria-hidden="true">‹</span> Dibuixos</button></nav>
+          <div class="barra"><h1 class="cl-nom">${esc(nom)}</h1></div>
+          <div class="cl-cos"><div class="cl-full" id="cl-full"><canvas id="cl" width="${this.S}" height="${this.S}"></canvas><img src="${f}" alt="Dibuix per pintar: ${esc(nom.toLowerCase())}"></div>
+          <div class="cl-taula"><div class="cl-paleta">${this.COLORS.map((c, i) => `<button class="cl-color" style="--f:${c}" data-fa="jn_cl_color" data-arg="${i}" aria-label="Color ${i + 1}" aria-pressed="${c === J.color}"><i></i></button>`).join("")}</div>
+          <div class="ll-eines"><button class="eina" data-fa="jn_cl_gruix"><span class="punt" id="cl-punt"></span>Gruix</button>
+            <button class="eina" data-fa="jn_cl_desfes"><span>↩️</span>Desfés</button><button class="eina" data-fa="jn_cl_net"><span>🧽</span>Neteja</button>
+            <button class="eina seg" data-fa="jn_cl_fet"><span>✓</span>Ja està!</button></div></div></div>`;
+        const c = document.getElementById("cl"), x = c.getContext("2d", { willReadFrequently: true }), r = J.r, S = this.S; let u = null;
+        x.fillStyle = "#fff"; x.fillRect(0, 0, S, S); if (J.fets.has(k)) { x.putImageData(J.fets.get(k), 0, 0); r.pintat = true; }
+        const pos = (e) => { const q = c.getBoundingClientRect(); return { x: (e.clientX - q.left) * S / q.width, y: (e.clientY - q.top) * S / q.height }; };
+        const ratlla = (a, b) => { x.strokeStyle = J.color; x.lineWidth = this.GRUIXOS[J.g]; x.lineCap = x.lineJoin = "round"; x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x + .1, b.y); x.stroke(); };
+        c.addEventListener("pointerdown", (e) => { e.preventDefault(); this.guarda(); u = pos(e); r.pintat = true; try { c.setPointerCapture(e.pointerId); } catch (z) { /* proves */ } ratlla(u, u); });
+        c.addEventListener("pointermove", (e) => { if (!u) return; const p = pos(e); ratlla(u, p); u = p; });
+        for (const ev of ["pointerup", "pointercancel"]) c.addEventListener(ev, () => { u = null; });
+        this.punt(); this.mida(); adalt(); alcada();
+      },
+      ctx: () => document.getElementById("cl").getContext("2d"),
+      guarda() { const h = J.r.historial; h.push(this.ctx().getImageData(0, 0, this.S, this.S)); if (h.length > 12) h.shift(); },
+      desa() { if (J.i !== null && J.r.pintat) { J.fets.delete(J.i); J.fets.set(J.i, this.ctx().getImageData(0, 0, this.S, this.S)); if (J.fets.size > 8) J.fets.delete(J.fets.keys().next().value); } },
+      punt() { const p = document.getElementById("cl-punt"); if (p) { p.style.setProperty("--g", [16, 24, 9][J.g] + "px"); p.style.background = J.color; } },
+      mida() { const f = document.getElementById("cl-full"); if (!f) return; const cos = f.parentElement, ample = window.innerWidth >= 760; cos.classList.toggle("ample", ample);
+        f.style.width = Math.floor(ample ? Math.min(cos.clientWidth - 300, espai(f, 28, 260), 640) : Math.min(cos.clientWidth, espai(f, cos.lastElementChild.offsetHeight + 24, 200), 640)) + "px"; },
+      fet() { this.desa(); if (J.r.pintat && !J.r.comptat) { J.r.comptat = true; J.pendents.push(true); } so("festa"); confeti(40); const h = $1(".cl-nom"); if (h) h.textContent = J.r.pintat ? "Quina obra d'art! 🎨" : "Pinta'l com vulguis!"; },
+    },
+
+    // -------------------------------------------------------------- MONSTRE GOLUT: dona-li els plats que fan el seu número
+    Golut: {
+      titol: "Monstre golut", img: "golut", RONDES: 5,
+      comenca() { J.op = JN.Golut.op || "suma"; J.vistos = []; this.nova(); },
+      genera() {
+        const c = DJ.GOLUT_CFG[J.op][A.nivell], [lo, hi] = c.nums, k = c.k; let r = null;
+        for (let t = 0; t < 600; t++) {
+          const tots = [...Array(hi - lo + 1)].map((_, i) => lo + i), sol = J.op === "suma" ? mostra_(tots, k) : [atzar(c.taules), 2 + Math.floor(Math.random() * 9)];
+          if (new Set(sol).size < k) continue;
+          const obj = this.val(sol); if (J.op === "suma" && (obj < c.objectiu[0] || obj > c.objectiu[1])) continue;
+          r = { obj, k, sol: sol.slice().sort((a, b) => a - b), plats: barreja(sol.concat(mostra_(tots.filter((n) => sol.indexOf(n) < 0), c.plats - k))) };
+          if (J.vistos.indexOf(obj) < 0) break;
+        }
+        return r;
+      },
+      val: (ns) => ns.reduce((a, n) => J.op === "suma" ? a + n : a * n, J.op === "suma" ? 0 : 1),
+      nova() { J.ronda += 1; J.r = Object.assign(this.genera(), { triats: [], errors: 0, bloc: false, cara: "", msg: "" }); J.vistos.push(J.r.obj); this.pinta(); },
+      pinta() {
+        const r = J.r, s = J.op === "suma" ? "+" : "×", ns = r.triats.map((i) => r.plats[i]), verb = J.op === "suma" ? "sumin" : "multiplicats facin";
+        const boca = r.cara === "menja" ? `<ellipse cx="80" cy="96" rx="27" ry="21" fill="#5A1033"/><path d="M58 86l6 9 6-10 6 10 6-10 6 10 6-10 6 9z" fill="#fff"/><path d="M66 110q14-12 28 0-14 9-28 0z" fill="#FF7AB6"/>`
+          : r.cara === "trist" ? `<path d="M58 104q22-18 44 0" fill="none" stroke="#5A1033" stroke-width="6" stroke-linecap="round"/>`
+          : `<path d="M54 88q26 30 52 0z" fill="#5A1033"/><path d="M62 89l6 9 6-8zM86 90l6 8 6-9z" fill="#fff"/>`;
+        $app.innerHTML = capJN(`${J.ronda} / ${this.RONDES}`) + `
+          <div class="ops gl-ops" role="group" aria-label="Tipus">${[["suma", "➕ Suma"], ["mult", "✖️ Multiplica"]].map(([o, t]) => `<button class="op-tria" aria-pressed="${J.op === o}" data-fa="jn_gl_op" data-arg="${o}">${t}</button>`).join("")}</div>
+          <div class="gl-dalt"><svg class="gl-monstre ${r.cara}" viewBox="0 0 160 140" aria-hidden="true"><path d="M38 34L30 6l24 16zM122 34l8-28-24 16z" fill="#FFC53D"/><path d="M80 14c42 0 66 28 66 66 0 36-20 54-34 54-8 0-10-8-18-8s-8 8-14 8-6-8-14-8-10 8-18 8c-14 0-34-18-34-54 0-38 24-66 66-66z" fill="#8B6CFF"/><path d="M80 14c42 0 66 28 66 66 0 8-1 15-3 21 0-40-24-62-63-62S17 61 17 101c-2-6-3-13-3-21 0-38 24-66 66-66z" fill="#fff" opacity=".18"/>
+              <circle cx="58" cy="60" r="17" fill="#fff"/><circle cx="102" cy="60" r="17" fill="#fff"/><g class="gl-ulls" fill="#3B2A5C"><circle cx="59" cy="63" r="8"/><circle cx="101" cy="63" r="8"/></g><circle cx="34" cy="86" r="8" fill="#FF7AB6" opacity=".6"/><circle cx="126" cy="86" r="8" fill="#FF7AB6" opacity=".6"/>${boca}</svg>
+            <div class="gl-vol"><span class="gl-num">${r.obj}</span><span>Dona'm <b>${r.k} plats</b> que ${verb} <b>${r.obj}</b></span></div></div>
+          <p class="gl-safata">${[...Array(r.k)].map((_, i) => `<span class="gl-forat${ns[i] !== undefined ? " ple" : ""}">${ns[i] !== undefined ? ns[i] : "?"}</span>`).join(`<i>${s}</i>`)}<i>=</i><span class="gl-total">${ns.length === r.k ? this.val(ns) : "?"}</span></p>
+          <p class="gl-msg ${r.cls || ""}" aria-live="polite">${r.msg}</p>
+          <div class="gl-plats">${r.plats.map((n, i) => `<button class="gl-plat${r.triats.indexOf(i) >= 0 ? " triat" + (r.cara === "trist" ? " tremola" : "") + (r.cara === "menja" && !r.ensenya ? " menjat" : "") : ""}${r.ensenya && r.triats.indexOf(i) >= 0 ? " solucio" : ""}" style="--c:${COLORS[i % COLORS.length]}" data-fa="jn_gl" data-arg="${i}" aria-pressed="${r.triats.indexOf(i) >= 0}">${n}</button>`).join("")}</div>`;
+        alcada();
+      },
+      toca(i) {
+        const r = J.r; if (r.bloc) return; const j = r.triats.indexOf(i);
+        if (j >= 0) r.triats.splice(j, 1); else r.triats.push(i);
+        r.msg = ""; r.cls = ""; if (r.triats.length < r.k) return this.pinta();
+        const ns = r.triats.map((x) => r.plats[x]), v = this.val(ns), s = J.op === "suma" ? " + " : " × "; r.bloc = true;
+        if (v === r.obj) {
+          J.estrelles.push(r.errors ? 2 : 3); J.pendents.push(true); r.cara = "menja"; r.msg = "Nyam, nyam! Molt bé!"; r.cls = "si"; so("si"); confeti(16); this.pinta(); return this.passa(1700);
+        }
+        r.errors += 1; r.cara = "trist"; r.cls = "no"; r.msg = `${ns.join(s)} fa ${v}. ` + (r.errors < 2 ? "Torna-ho a provar!" : ""); so("no"); this.pinta();
+        if (r.errors < 2) return despres(1500, () => { r.triats = []; r.cara = ""; r.bloc = false; this.pinta(); });
+        J.estrelles.push(0); J.pendents.push(false);
+        despres(1500, () => { const us = []; r.sol.forEach((n) => us.push(r.plats.findIndex((x, k) => x === n && us.indexOf(k) < 0))); r.triats = us; r.ensenya = true; r.cara = "menja"; r.cls = "si";
+          r.msg = `${r.sol.join(s)} = ${r.obj}. El proper segur!`; this.pinta(); this.passa(2800); });
+      },
+      passa(ms) { despres(ms, () => { if (J.ronda >= this.RONDES) { const be = J.estrelles.filter(Boolean).length; fiJN(be >= 3 ? "Monstre tip!" : "Bona feina!", `${be} de ${this.RONDES} monstres ben alimentats`); } else this.nova(); }); },
+    },
+  };
+  function accioJN(fa, arg) {
+    if (!J || (vista !== "jn" && fa !== "jn_nou")) return;
+    if (fa === "jn_nou") { comencaJN(J.id); return; }
+    const D = JN[J.id];
+    if (fa === "jn_mm") D.toca(+arg);
+    else if (fa === "jn_pj") D.toca(arg);
+    else if (fa === "jn_sp_pista") D.pista();
+    else if (fa === "jn_lc") D.llegit();
+    else if (fa === "jn_lc_escolta") parlaCa(J.paraula.toLowerCase());
+    else if (fa === "jn_ll_set") { if (J.set !== arg) { J.set = arg; J.i = 0; D.pinta(); } }
+    else if (fa === "jn_ll_tria") D.vesA(+arg);
+    else if (fa === "jn_ll_mou") D.vesA(J.i + +arg);
+    else if (fa === "jn_ll_veu") parlaCa(D.llista()[J.i][3]);
+    else if (fa === "jn_ll_gruix") { J.g = (J.g + 1) % 3; $1(".ll-eines .punt").style.setProperty("--g", [14, 22, 8][J.g] + "px"); }
+    else if (fa === "jn_ll_net") { J.r.traces.length = 0; J.r.fet = false; J.r.punts.forEach((q) => { q.ok = false; }); document.getElementById("ll-msg").textContent = ""; D.dibuixa(); }
+    else if (fa === "jn_cl_tria") D.obre(+arg);
+    else if (fa === "jn_cl_galeria") { D.desa(); D.galeria(); }
+    else if (fa === "jn_cl_color") { J.color = D.COLORS[+arg]; document.querySelectorAll(".cl-color").forEach((b, i) => b.setAttribute("aria-pressed", i === +arg)); D.punt(); }
+    else if (fa === "jn_cl_gruix") { J.g = (J.g + 1) % 3; D.punt(); }
+    else if (fa === "jn_cl_desfes") { if (J.r.historial.length) D.ctx().putImageData(J.r.historial.pop(), 0, 0); }
+    else if (fa === "jn_cl_net") { D.guarda(); const x = D.ctx(); x.fillStyle = "#fff"; x.fillRect(0, 0, D.S, D.S); J.r.pintat = false; J.fets.delete(J.i); }
+    else if (fa === "jn_cl_fet") D.fet();
+    else if (fa === "jn_gl") D.toca(+arg);
+    else if (fa === "jn_gl_op") { if (J.op !== arg) { D.op = arg; comencaJN("Golut"); } }
   }
 
   // ================================================================ CONTES PER LLEGIR (lectura en català, 21 des 2026)

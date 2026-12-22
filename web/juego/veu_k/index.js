@@ -1,0 +1,2 @@
+/* Generat per eines/grava_kahoot.py: preguntes amb números que estan gravades senceres. */
+window.VEUK = {"sencers":["1ounm8ob94m","107g91k7dal","10imtpbg2zc","1qtivslo6jz","kcce5zxzlg","1a762bgm8nm","ll5c5bh85d","1dzxpkxzno9","1g81x5z55cq","26nf7kyly4w","7815ul92vj","1nxtiyfgivu","glcezt93l5","22rvq07xfoe","1smup44dx7j","21z58mx0a8u","250zg74bv1u","26oyus5cnhm","18faodrdcrr","1b7xoclqpbx","27hhy94hy5r","1jkkre8qn6w","1b69a31su4b","1iroxlnv2o6","ayl33eyjmj","u60clpu7us","212c861ixs9"]};

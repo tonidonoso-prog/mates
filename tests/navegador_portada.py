@@ -1,5 +1,5 @@
-"""Portada per defecte (sense parametres) = cara nova. Un joc encara no passat (Penjat) s'obre amb
-la cara d'abans i el boto 🏠 torna a la cara nova. ?antic=1 deixa la d'abans i el seu boto torna a la nova.
+"""Portada per defecte (sense parametres) = cara nova, i tots els jocs hi juguen dins; nomes el
+Kahoot en grup fa servir la pantalla d'abans, i el boto 🏠 torna a la cara nova. ?antic=1 deixa la d'abans i el seu boto torna a la nova.
 
     python3 tests/navegador_portada.py [url] [carpeta_captures]
 """
@@ -32,11 +32,15 @@ with sync_playwright() as p:
         assert not falten, falten
         assert f.locator(".gominola").first.bounding_box()["y"] < 80, f.locator(".gominola").first.bounding_box()   # comença a dalt
         pg.screenshot(path=f"{CAP}/portada_{motor}.png")
-        # joc encara a la cara d'abans
-        obre_bloc(f, "Penjat").click()
+        # tots els jocs s'obren dins de la cara nova (22 des 2026: ja no en queda cap d'antic)
+        for bloc in ("Penjat", "Memory", "Lletres", "Colors"):
+            obre_bloc(f, bloc).click(); f.locator(".joc-compacte").wait_for(timeout=10000); time.sleep(1)
+            pg.screenshot(path=f"{CAP}/{bloc}_{motor}.png")
+            f.locator("button[data-fa='joc_inici']").first.click(); f.locator(".graella").wait_for(timeout=10000)
+        # l'únic que queda amb la pantalla d'abans és el Kahoot en grup, i el 🏠 torna a la cara nova
+        obre_bloc(f, "Concurs").click(); time.sleep(1); f.locator("button[data-fa='grup']").click()
         pg.wait_for_selector(".st-key-ctl_home button", timeout=60000); time.sleep(2)
         assert pg.locator(IFR).count() == 0
-        pg.screenshot(path=f"{CAP}/penjat_{motor}.png")
         pg.locator(".st-key-ctl_home button").click()
         pg.wait_for_selector(IFR, timeout=60000); time.sleep(5)
         assert pg.frame_locator(IFR).locator(".gominola .nom").first.inner_text() == "KAHOOT"

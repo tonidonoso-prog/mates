@@ -15,4 +15,10 @@ for (const c of window.LLEGIR) {
   c.q.forEach((q) => { totIMots(q[0]); });
 }
 for (const t of window.LLEGEIX_TOCA) totIMots(t.f);
+// els jocs nous (22 des 2026): paraules del Penjat i de la Lectura, i les frases de Lletres i números
+require("../web/juego/jocs_dades.js");
+const JJ = window.JOCS;
+Object.values(JJ.PENJAT_PARAULES).flat().forEach((w) => afegeix(w.toLowerCase()));
+Object.values(JJ.LECTURA_WORDS).flat().forEach((w) => afegeix(w.toLowerCase()));
+[...JJ.ABECEDARI, ...JJ.NUMEROS].forEach((x) => afegeix(x[3]));
 for (const [clau, text] of vist) console.log(JSON.stringify({ clau, text }));
