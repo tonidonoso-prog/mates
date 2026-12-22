@@ -144,6 +144,7 @@ img { user-select: none; -webkit-user-drag: none; }
 .pregunta { background: var(--blanc); border-radius: 32px; padding: 18px 18px 16px; box-shadow: var(--ombra); text-align: center; }
 .dibuix { font-size: clamp(3.2rem, 15vw, 5.5rem); line-height: 1.1; margin-bottom: 6px; }
 .dibuix.llarg { font-size: clamp(1.7rem, 7.5vw, 2.8rem); }
+.rellotge-dib { vertical-align: middle; }
 .bandera { font-family: "Noto Color Emoji", sans-serif; }
 .enunciat { font-family: var(--lletra); font-weight: 700; font-size: clamp(1.35rem, 5.2vw, 2rem); line-height: 1.25; margin: 0 auto; max-width: 30ch; }
 .escolta { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; background: var(--tinta); color: var(--blanc);
@@ -744,3 +745,10 @@ button.rb-ordre::after { content: ""; position: absolute; inset: -4px; }      /*
 @media (max-width: 360px) { .joc-compacte + .barra h1 { font-size: 1.35rem; } }
 @media (max-height: 560px) { .lc-paraula.llarga { font-size: 1.6rem; } .lc-targeta { min-height: 96px; padding: 8px 12px; margin-bottom: 8px; } .lc-pista { margin-bottom: 10px; } }
 @media (max-width: 360px) { .pj-vides { font-size: .8rem; white-space: nowrap; } }
+/* mòbils baixos: el rellotge dibuixat va al costat de la pregunta, i les quatre respostes es veuen sense baixar */
+@media (max-height: 640px) {
+  .pregunta:has(.rellotge-dib) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; justify-items: center; }
+  .pregunta:has(.rellotge-dib) .dibuix { grid-row: 1 / span 2; margin: 0; font-size: 56px; line-height: 1; }
+  .pregunta:has(.rellotge-dib) .enunciat { font-size: 1.15rem; }
+  .rellotge-dib { height: 2.1em !important; }
+}

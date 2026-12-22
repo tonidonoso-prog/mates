@@ -1162,6 +1162,7 @@ def local_css():
     .cq-preg { font-family: 'Bungee', cursive; font-size: 2.6rem; color: #2D3436; text-align: center; margin: 10px 0;
                line-height: 1.2; }
     .cq-emoji { font-size: 6rem; text-align: center; line-height: 1.1; }
+    .cq-emoji .rellotge-dib { height: 1.35em !important; }
     .cq-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
     .cq-op { border-radius: 16px; color: white; font-family: 'Bungee', cursive; font-size: 1.9rem; padding: 18px 16px;
              display: flex; align-items: center; gap: 14px; min-height: 86px; transition: opacity .3s; }
@@ -1269,6 +1270,7 @@ def local_css():
     @media (max-width: 767px) {
       .cq-preg { font-size: 1.5rem; }
       .cq-emoji { font-size: 4rem; }
+      .cq-emoji .rellotge-dib { height: 1.9em !important; }
       .cq-op { font-size: 1.1rem; padding: 10px; min-height: 60px; gap: 8px; }
       .cq-op .forma { font-size: 1.4rem; }
       .cq-temps { width: 58px; height: 58px; font-size: 1.6rem; }

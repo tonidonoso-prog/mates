@@ -32,6 +32,29 @@ preg = ns["concurs_pregunta"]
 NOMS = dict((e, n) for e, n in ns["DIBUIXOS"])
 conegudes = (ns["CONCURS_PARAULES_COMUNES"] | ns["CONCURS_PARAULES_LLETGES"]
              | {x for ws in ns["PENJAT_PARAULES"].values() for x in ws})
+# el rellotge: es llegeixen les agulles del dibuix (o l'emoji) i es comprova que la resposta bona és aquella hora, dita com a classe
+import base64, math, unicodedata  # noqa: E401,E402
+HORES = "una dues tres quatre cinc sis set vuit nou deu onze dotze".upper().split()
+XIFRES = "ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE".split()
+vistes = {}
+for diff in ("Fàcil", "Normal", "Difícil"):
+    for _ in range(1500):
+        q = preg("rellotge", diff); bona = q["opcions"][q["correcta"]]
+        assert len(set(q["opcions"])) == 4, q
+        if diff == "Difícil":
+            svg = base64.b64decode(re.search(r"base64,([^']+)'", q["emoji"])[1]).decode()
+            (hx, hy), (mx, my) = [(float(a) - 60, 60 - float(b)) for a, b in re.findall(r"<line x1='60' y1='60' x2='([\d.]+)' y2='([\d.]+)'", svg)]
+            minut = round(math.degrees(math.atan2(mx, my)) % 360 / 6) % 60
+            h = int(((math.degrees(math.atan2(hx, hy)) % 360) / 30 - minut / 60 + .3) % 12) or 12
+        else:
+            nom = unicodedata.name(q["emoji"]).replace("CLOCK FACE ", "")
+            h, minut = XIFRES.index(re.split(r"[ -]", nom)[0]) + 1, 30 if "THIRTY" in nom else 0
+        seg = HORES[h % 12]
+        esperat = (("LA " if h == 1 else "LES ") + HORES[h - 1] + " EN PUNT" if not minut else
+                   {15: "UN QUART ", 30: "DOS QUARTS ", 45: "TRES QUARTS "}[minut] + ("D'" if seg in ("UNA", "ONZE") else "DE ") + seg)
+        assert bona == esperat, (diff, h, minut, q["opcions"], bona)
+        vistes.setdefault(diff, set()).add((h, minut))
+assert [len(vistes[d]) for d in ("Fàcil", "Normal", "Difícil")] == [12, 24, 48], {d: len(v) for d, v in vistes.items()}
 for tema in ("sumes", "restes", "taules", "calcul", "animals", "lletra", "barreja"):
     for diff in ("Fàcil", "Normal", "Difícil"):
         for _ in range(300):

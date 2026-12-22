@@ -11,7 +11,9 @@ Si un nivell es queda amb poques preguntes, s'hi afegeixen les dels altres.
 Els temes que fan servir dades de app.py (sumes, restes, taules, calcul, animals, lletra) es
 generen alla; aqui nomes hi ha el seu nom i la seva categoria.
 """
+import base64
 import importlib
+import math
 import pkgutil
 import random
 from pathlib import Path
@@ -1337,22 +1339,45 @@ _I_MITJA = "🕜🕝🕞🕟🕠🕡🕢🕣🕤🕥🕦🕧"
 _HORES = "una dues tres quatre cinc sis set vuit nou deu onze dotze".split()
 
 
-def _hora(h, mitja=False):
-    """L'hora com es diu a classe: 8:00 -> «les vuit en punt»; 8:30 -> «dos quarts de nou» (compta cap a l'hora que ve)."""
-    if mitja:
+def _hora(h, minut=0):
+    """L'hora com es diu a classe: 8:00 -> «les vuit en punt»; 8:15, 8:30 i 8:45 -> «un / dos / tres quarts de nou» (compten cap a l'hora que ve)."""
+    if minut:
         seg = _HORES[h % 12]
-        return "dos quarts " + ("d'" if seg[0] in "uo" else "de ") + seg
+        return {15: "un quart ", 30: "dos quarts ", 45: "tres quarts "}[minut] + ("d'" if seg[0] in "uo" else "de ") + seg
     return ("la " if h == 1 else "les ") + _HORES[h - 1] + " en punt"
+
+
+def _rellotge_dibuix(h, minut):
+    """Rellotge amb números i agulles (no hi ha emojis dels quarts). Imatge incrustada: es veu igual a la cara nova, a la d'abans i al grup."""
+    def punta(volta, r):
+        return f"{60 + r * math.sin(volta * 2 * math.pi):.1f}", f"{60 - r * math.cos(volta * 2 * math.pi):.1f}"
+    xifres = "".join("<text x='{}' y='{}'>{}</text>".format(*punta(n / 12, 42), n) for n in range(1, 13))
+    ratlles = "".join("<line x1='{}' y1='{}' x2='{}' y2='{}'/>".format(*punta(n / 12, 50), *punta(n / 12, 53)) for n in range(12))
+    agulla = "<line x1='60' y1='60' x2='{}' y2='{}' stroke='{}' stroke-width='{}' stroke-linecap='round'/>"
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' width='240' height='240'>"
+           "<circle cx='60' cy='60' r='55.5' fill='#fff' stroke='#7B57F2' stroke-width='6'/>"
+           f"<g stroke='#3B2A5C' stroke-width='1.6'>{ratlles}</g>"
+           "<g font-family='Arial,Helvetica,sans-serif' font-size='13' font-weight='700' fill='#3B2A5C' text-anchor='middle' "
+           f"transform='translate(0 4.6)'>{xifres}</g>"
+           + agulla.format(*punta((h % 12 + minut / 60) / 12, 21), "#3B2A5C", 6.5)
+           + agulla.format(*punta(minut / 60, 34), "#E9701E", 4)
+           + "<circle cx='60' cy='60' r='4.5' fill='#3B2A5C'/></svg>")
+    dades = base64.b64encode(svg.encode()).decode()
+    return f"<img class='rellotge-dib' alt='rellotge' style='height:2.2em;width:auto;display:inline-block' src='data:image/svg+xml;base64,{dades}'>"
 
 
 @generat("rellotge", "🕒 EL RELLOTGE", "temps")
 def _rellotge(diff):
-    h = random.randint(1, 12)
-    mitja = diff != "Fàcil" and random.random() < 0.5
-    emoji = (_I_MITJA if mitja else _EN_PUNT)[h - 1]
+    h, atzar = random.randint(1, 12), random.random()
     seg, abans, dues = h % 12 + 1, (h - 2) % 12 + 1, (h + 1) % 12 + 1
-    altres = [_hora(seg), _hora(h, not mitja), _hora(abans, True), _hora(dues), _hora(abans)]
-    return _q("Quina hora marca el rellotge?", _hora(h, mitja), altres, emoji)
+    if diff == "Difícil":                       # també els quarts; tots amb el rellotge dibuixat, perquè el dibuix no doni cap pista
+        minut = (0, 15, 15, 30, 45, 45)[int(atzar * 6)]
+        altres = [_hora(abans, minut)] + [_hora(h, x) for x in (15, 30, 45) if x != minut] if minut else [_hora(abans, 45), _hora(h, 15), _hora(seg)]
+        return _q("Quina hora marca el rellotge?", _hora(h, minut), altres, _rellotge_dibuix(h, minut))
+    minut = 30 if diff != "Fàcil" and atzar < 0.5 else 0
+    emoji = (_I_MITJA if minut else _EN_PUNT)[h - 1]
+    altres = [_hora(seg), _hora(h, 30 - minut), _hora(abans, 30), _hora(dues), _hora(abans)]
+    return _q("Quina hora marca el rellotge?", _hora(h, minut), altres, emoji)
 
 
 banc("estacions", "🍂 LES ESTACIONS", "temps", """
