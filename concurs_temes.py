@@ -1331,11 +1331,6 @@ def _mesos(diff):
     return _cicle(_MESOS, diff, "mes")
 
 
-# rellotges: 🕐..🕛 en punt i 🕜..🕧 i mitja
-_EN_PUNT = "🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛"
-_I_MITJA = "🕜🕝🕞🕟🕠🕡🕢🕣🕤🕥🕦🕧"
-
-
 _HORES = "una dues tres quatre cinc sis set vuit nou deu onze dotze".split()
 
 
@@ -1348,7 +1343,7 @@ def _hora(h, minut=0):
 
 
 def _rellotge_dibuix(h, minut):
-    """Rellotge amb números i agulles (no hi ha emojis dels quarts). Imatge incrustada: es veu igual a la cara nova, a la d'abans i al grup."""
+    """Rellotge amb números i agulles (els emojis de rellotge no porten números ni tenen quarts). Imatge incrustada: es veu igual a la cara nova, a la d'abans i al grup."""
     def punta(volta, r):
         return f"{60 + r * math.sin(volta * 2 * math.pi):.1f}", f"{60 - r * math.cos(volta * 2 * math.pi):.1f}"
     xifres = "".join("<text x='{}' y='{}'>{}</text>".format(*punta(n / 12, 42), n) for n in range(1, 13))
@@ -1370,14 +1365,13 @@ def _rellotge_dibuix(h, minut):
 def _rellotge(diff):
     h, atzar = random.randint(1, 12), random.random()
     seg, abans, dues = h % 12 + 1, (h - 2) % 12 + 1, (h + 1) % 12 + 1
-    if diff == "Difícil":                       # també els quarts; tots amb el rellotge dibuixat, perquè el dibuix no doni cap pista
+    if diff == "Difícil":                       # també els quarts
         minut = (0, 15, 15, 30, 45, 45)[int(atzar * 6)]
         altres = [_hora(abans, minut)] + [_hora(h, x) for x in (15, 30, 45) if x != minut] if minut else [_hora(abans, 45), _hora(h, 15), _hora(seg)]
         return _q("Quina hora marca el rellotge?", _hora(h, minut), altres, _rellotge_dibuix(h, minut))
     minut = 30 if diff != "Fàcil" and atzar < 0.5 else 0
-    emoji = (_I_MITJA if minut else _EN_PUNT)[h - 1]
     altres = [_hora(seg), _hora(h, 30 - minut), _hora(abans, 30), _hora(dues), _hora(abans)]
-    return _q("Quina hora marca el rellotge?", _hora(h, minut), altres, emoji)
+    return _q("Quina hora marca el rellotge?", _hora(h, minut), altres, _rellotge_dibuix(h, minut))
 
 
 banc("estacions", "🍂 LES ESTACIONS", "temps", """
