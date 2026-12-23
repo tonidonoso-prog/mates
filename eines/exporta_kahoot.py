@@ -8,6 +8,7 @@ Formes:  b = banc    [nivell, emoji, pregunta, bona, enganyoses...]
          t = taula   valors + [nivell, emoji, pregunta, bona]; les enganyoses són els altres valors
          g = grups   [pregunta o null, membres]; les enganyoses són d'altres grups
          m = barreja de dos temes: [base, extra, probabilitat de l'extra]
+"|codi" = les dades que necessiten els temes amb codi propi (paraules, enunciats dels problemes, grups de l'intrús...) i la llista de temes.
 """
 import json
 import pathlib
@@ -15,7 +16,7 @@ import sys
 
 ARREL = pathlib.Path(__file__).resolve().parent.parent
 SORTIDA = ARREL / "web" / "juego" / "kahoot_dades.js"
-sys.path.insert(0, str(ARREL))
+sys.path.insert(0, str(ARREL)); sys.path.insert(0, str(ARREL / "eines"))
 
 
 def bandera(e):         # com pregunta() de concurs_temes.py
@@ -46,7 +47,33 @@ def dades():
     for tid, _, _ in CT.TEMES:
         if tid in CT._GEN:
             passa(tid, CT._GEN[tid])
+    passa("dies|b", CT._GEN["dies_b"]); passa("mesos|b", CT._GEN["mesos_b"])
+    d["|codi"] = codi(CT)
     return d
+
+
+def codi(CT):
+    from kahoot_textos import generador
+    ns = generador(); penjat = ns["PENJAT_PARAULES"]
+    conegudes = (ns["CONCURS_PARAULES_COMUNES"] | ns["CONCURS_PARAULES_LLETGES"] | {x for ws in penjat.values() for x in ws}
+                 | {x for ws in ns["SOPA_WORDS"].values() for x in ws})
+    lletra = {}          # nivell: [paraula, grup, [lloc, lletres falses que no formen cap altra paraula], ...]; mateixa regla que concurs_pregunta()
+    for diff in CT.NIVELLS:
+        lo, hi = ns["PENJAT_CFG"][diff]["llarg"]; lletra[diff] = []
+        for cat, ws in penjat.items():
+            for w in (w for w in ws if lo <= len(w) <= hi):
+                llocs = []
+                for i in range(1, len(w)):
+                    if w[i] in CT._ABC:
+                        falses = "".join(x for x in ("AEIOU" if w[i] in "AEIOU" else "BCDFGLMNPRSTV") if x != w[i] and w[:i] + x + w[i + 1:] not in conegudes)
+                        if len(falses) >= 3:
+                            llocs.append([i, falses])
+                if llocs:
+                    lletra[diff].append([w, cat, *llocs])
+    return {"temes": [[t, c] for t, _, c in CT.TEMES], "coses": CT._COSES, "problemes": CT._PROBLEMES, "problemes_x": CT._PROBLEMES_X,
+            "abc": CT._PARAULES_ABC, "en_num": CT._EN_NUM, "en_desenes": list(CT._EN_DESENES.items()), "dies": CT._DIES, "mesos": CT._MESOS,
+            "intrus": CT._INTRUS, "series_dib": CT._SERIES_DIB, "animals": [x for x in ns["DIBUIXOS"] if not x[0].startswith("data:")][:40],
+            "calcul": [k for k in ns["CALCUL_ALL"] if k != "Piràmide"], "lletra": lletra}
 
 
 def text():

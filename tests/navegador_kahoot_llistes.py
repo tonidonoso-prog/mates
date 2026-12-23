@@ -1,4 +1,4 @@
-"""Obre TOTS els temes que es fan al mòbil, sense connexió i en un mòbil petit: surt la pregunta amb 4 respostes diferents i res surt de la pantalla.
+"""Obre TOTS els temes i totes les barreges (tot es fa al mòbil), sense connexió i en un mòbil petit: surt la pregunta amb 4 respostes diferents i res surt de la pantalla.
 
     python3 tests/navegador_kahoot_llistes.py [url] [webkit|chromium]
 """
@@ -19,7 +19,7 @@ TOTS = """async () => {
   for (const c of cats) {
     $(`button[data-fa='cat'][data-arg='${c}']`).click(); await fins(() => $("button[data-fa='tema']") && !$("button[data-fa='cat']")); await espera(320);
     for (const t of [...document.querySelectorAll("button[data-fa='tema']")].map((b) => b.dataset.arg)) {
-      if (!KP.te(t)) continue;
+      if (!KP.te(t)) { out.push([t, "no es fa al mòbil"]); continue; }
       $(`button[data-fa='tema'][data-arg='${t}']`).click();
       if (!await fins(() => $(".enunciat"))) { out.push([t, "no comença"]); return out; }
       const o = [...document.querySelectorAll(".resposta")], w = document.documentElement.clientWidth;
@@ -29,6 +29,7 @@ TOTS = """async () => {
     }
     $("button[data-fa='categories']").click(); await fins(() => $("button[data-fa='cat']")); await espera(320);
   }
+  $("button[data-fa='tema'][data-arg='barreja']").click(); out.push(["barreja", await fins(() => $(".enunciat")) ? "ok" : "no comença"]);
   return out;
 }"""
 with sync_playwright() as p:
@@ -38,6 +39,6 @@ with sync_playwright() as p:
         pg.goto(URL); f = pg.wait_for_selector("iframe[title='app.aventura']", timeout=120000).content_frame(); f.locator(".gominola").first.wait_for(timeout=60000); pg.wait_for_timeout(3000)
         obre_bloc(f, "Concurs").click(); f.locator("button[data-fa='cat']").first.wait_for(); pg.wait_for_timeout(2000); ctx.set_offline(True)
         r = f.evaluate(TOTS); mal = [x for x in r if x[1] != "ok"]
-        quants = f.evaluate("() => Object.keys(KD).filter((k) => KP.te(k)).length")
-        print(motor, len(r), "temes sense connexió | mal:", mal, "| errors JS:", errs); assert not mal and not errs and len(r) >= 49, quants; nav.close()
+        quants = f.evaluate("() => KD['|codi'].temes.length") + 13
+        print(motor, len(r), "temes sense connexió | mal:", mal, "| errors JS:", errs); assert not mal and not errs and len(r) == quants, (len(r), quants); nav.close()
 print("NAVEGADOR KAHOOT LLISTES OK")
