@@ -3408,7 +3408,7 @@ def nova_cara():
         categories=[{"id": c, "nom": nom.split(" ", 1)[1], "img": f"cat_{c}",
                      "temes": [{"id": t, "nom": l} for t, l in CT.temes_de(c)]} for c, nom in CT.CATEGORIES],
         nivell=ss.diff, nivells=[d for d, _ in DIFFS], records=ss.cq_records,
-        n_preguntes=CONCURS_N, partida=ss.get("nou_partida"), lot=ss.get("nou_lot"),
+        n_preguntes=CONCURS_N, segons=CONCURS_SEGONS, partida=ss.get("nou_partida"), lot=ss.get("nou_lot"),
         avisos={"n": ss.get("nou_avisos_n", 0), "llista": ss.get("nou_avisos", [])})
     args["ack"] = ss.get("nou_fets", [])[-60:]
     val = _AVENTURA(key="aventura", default=None, **args)

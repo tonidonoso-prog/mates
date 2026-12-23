@@ -15,7 +15,7 @@ URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8599/"
 IFR = "iframe[title='app.aventura']"
 ESPIA = """() => { window.__dit = []; window.__src = []; window.__sint = 0;
   const p = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__src.push(this.getAttribute('src')); return p.call(this); };
-  if (window.speechSynthesis) window.speechSynthesis.speak = () => { window.__sint++; }; }"""
+  if (window.SpeechSynthesis) SpeechSynthesis.prototype.speak = () => { window.__sint++; };  /* al prototip: WebKit pot llençar l'objecte i perdre l'espia */ }"""
 with sync_playwright() as p:
     for motor in ("webkit", "chromium"):
         nav = getattr(p, motor).launch(); pg = nav.new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()

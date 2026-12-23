@@ -212,6 +212,12 @@
   }
 
   function demanaPartida(tema) {
+    // temes que ja es fan al mateix mòbil (kahoot_preguntes.js): comencen de seguida, sense servidor
+    const segons = A.segons && A.segons[A.nivell];
+    if (segons && window.KP && KP.te(tema)) {
+      const preguntes = KP.partida(tema, A.nivell, A.n_preguntes);
+      if (preguntes.length === A.n_preguntes) { pendent = null; return comencaPartida({ tema: tema, nivell: A.nivell, segons: segons, preguntes: preguntes }); }
+    }
     pendent = "p" + Date.now();
     vista = "carregant"; pinta();
     demana("comenca", { tema: tema, nivell: A.nivell, id: pendent });

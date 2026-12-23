@@ -20,7 +20,7 @@ JS = """(() => {
       return con.call(this, dest, ...r);
     };
   }
-  try { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; } catch (e) {}
+  try { if (window.SpeechSynthesis) SpeechSynthesis.prototype.speak = () => {}; /* al prototip: a l'objecte, WebKit el pot perdre i sonar */ } catch (e) {}
 })();"""
 
 _launch = BrowserType.launch
