@@ -2681,6 +2681,7 @@
     return true;
   }
   if (APP) {
+    document.documentElement.classList.add("app");
     window.__enrere = enrere;
     const C = window.Capacitor;
     if (C && C.addListener && C.isNativePlatform()) C.addListener("App", "backButton", () => { if (!enrere()) C.nativePromise("App", "minimizeApp", {}).catch(() => {}); });

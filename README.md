@@ -42,6 +42,16 @@ Aquesta aplicació està optimitzada per ser desplegada a **Streamlit Cloud**.
 ## 📱 Sense servidor
 La carpeta `web/juego/` és el joc sencer: oberta directament (`index.html`), arrenca sense Streamlit, no demana res a internet i desa el nivell i els rècords al dispositiu (`am_progres`). Només el Kahoot en grup necessita la web. És la base per a l'app d'iOS i Android.
 
+### L'app (`mobil/`)
+Embolcall fet amb [Capacitor](https://capacitorjs.com) (MIT): porta `web/juego/` a dins, no demana cap permís i no es connecta a internet. GitHub la compila a cada canvi de la branca `app` i en deixa l'APK de prova i les captures a «Actions». Al navegador es pot provar amb `web/juego/index.html?app=1`.
+
+```bash
+cd mobil && npm ci && npx cap sync          # després, Xcode (mobil/ios) o Android Studio (mobil/android)
+python3 eines/icones_app.py                 # torna a dibuixar la icona i la pantalla d'arrencada
+```
+
+Els textos i les imatges per a les botigues són a `mobil/botigues/`.
+
 ## 🔒 Privacitat
 L'app no demana cap nom. Cada mòbil o tauleta té un número a l'atzar (guardat al navegador, `am_dispositiu`) i al servidor només hi van aquest número, els punts i els dies jugats.
 

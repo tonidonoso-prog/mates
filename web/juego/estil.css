@@ -767,3 +767,27 @@ button.rb-ordre::after { content: ""; position: absolute; inset: -4px; }      /*
 .info .boto.secundari { background: #EEE8FA; }
 .fila-esborra { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .fila-esborra input { width: 6.5rem; font: inherit; font-size: 1.4rem; text-align: center; color: var(--tinta); border: 3px solid var(--tinta-suau); border-radius: 16px; padding: 8px; }
+
+/* app en una tauleta: tot més gran, que si no mitja pantalla queda buida (de costat només la portada: el teclat no hi cabria) */
+@media (min-width: 700px) and (min-height: 940px) {
+  .app .graella { gap: 78px 22px; padding-top: 62px; }
+  .app .graella .gominola { min-height: 214px; padding-top: 74px; border-radius: 40px; }
+  .app .graella .gominola img { width: 132px; height: 132px; top: -62px; }
+  .app .graella .nom { font-size: 1.65rem; } .app .graella .desc { font-size: 1.15rem; }
+  .app .rb-consigna, .app .sd-consigna { max-width: none; }
+}
+@media (min-width: 700px) and (min-height: 940px) and (orientation: portrait) {
+  html.app { font-size: 21px; }
+  .app .graella .nom { font-size: 1.3rem; } .app .graella .desc { font-size: .92rem; }
+  .app main { padding-left: 26px; padding-right: 26px; }
+}
+@media (min-width: 700px) and (min-height: 1160px) {
+  .app .exercici { max-width: 700px; }
+  .app .tecla { min-height: 88px; }
+  .app .rb-tauler { width: min(100%, 640px, 50vh); }
+  .app .rb-cel { font-size: calc(min(100vw, 640px, 50vh) / var(--n) * .56); }
+  .app .rb-programa, .app .rb-creu { width: min(100%, 640px); }
+  .app .rb-fletxa { height: 92px; }
+}
+@media (min-width: 700px) and (min-height: 940px) and (orientation: portrait) { .app .rb-fletxa small { font-size: .7rem; } }
+@media (min-width: 900px) and (min-height: 700px) and (orientation: landscape) { .app .tecla { min-height: 54px; font-size: 1.8rem; } .app .exercici, .app .teclat { gap: 7px; } }
