@@ -22,14 +22,14 @@
   // SOL: el joc s'ha obert directament (com a app, o amb la seva pròpia adreça), sense Streamlit al voltant. La portada i els temes surten
   // de portada_dades.js i el nivell i els rècords es desen en aquest dispositiu. Dins de Streamlit, tot com sempre.
   const SOL = window.parent === window, CLAU_PR = "am_progres", WEB = "https://aventura-matematica.streamlit.app/";
-  // APP: el mateix joc instal·lat (Capacitor, mobil/). No surt mai de l'app (normes d'apps infantils): sense Kahoot en grup, que és a la web, ni
+  // APP: el mateix joc instal·lat (Capacitor, mobil/). No surt mai de l'app (normes d'apps infantils): sense Kahoot en grup, que és a la web (i el concurs no es diu «Kahoot», que és una marca registrada), ni
   // micròfon, i amb la pantalla de privacitat i crèdits. ?app=1 = provar-ho al navegador.
   const APP = SOL && (!!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /[?&]app=1\b/.test(location.search));
   function argsSol() {
     const D = window.PD, d = new Date(), avui = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
     let pr = null; try { pr = JSON.parse(localStorage.getItem(CLAU_PR) || "null"); } catch (e) { /* mode privat */ }
     pr = pr && typeof pr === "object" ? pr : {};
-    const blocs = D.blocs.map((b) => Object.assign({}, b, APP && b.id === "Concurs" ? { desc: "Preguntes de tot, contra el rellotge" } : {}, { nou: !!b.nou_fins && avui <= b.nou_fins }));
+    const blocs = D.blocs.map((b) => Object.assign({}, b, APP && b.id === "Concurs" ? { nom: "CONCURS", desc: "Preguntes de tot, contra el rellotge" } : {}, { nou: !!b.nou_fins && avui <= b.nou_fins }));
     const records = {}; for (const [k, v] of Object.entries(pr.records && typeof pr.records === "object" ? pr.records : {})) if (Number.isFinite(v)) records[k] = v;
     // el KAHOOT el primer, després els nous i després la resta (com blocs_ordenats() d'app.py)
     return Object.assign({}, D, { blocs: [blocs.filter((b) => b.id === "Concurs"), blocs.filter((b) => b.id !== "Concurs" && b.nou), blocs.filter((b) => b.id !== "Concurs" && !b.nou)].flat(),
@@ -286,7 +286,7 @@
         <img src="${img(c.img)}" alt=""><span class="nom">${esc(c.nom)}</span><span class="desc">${c.temes.length} temes</span></button>`).join("");
     $app.innerHTML = `
       <nav class="navegacio">${botoInici()}</nav>
-      <div class="barra"><img class="mini" src="${img("concurs")}" alt=""><h1>Kahoot</h1></div>
+      <div class="barra"><img class="mini" src="${img("concurs")}" alt=""><h1>${APP ? "Concurs" : "Kahoot"}</h1></div>
       <p class="ajuda">Tria de què vols les preguntes. ${A.n_preguntes} preguntes, com més ràpid, més punts!</p>
       ${nivells()}
       <section class="categories">

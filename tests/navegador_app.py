@@ -54,10 +54,11 @@ with sync_playwright() as p:
         web = ctx.new_page(); web.goto(f"http://{CASA}/index.html"); web.locator(".gominola").first.wait_for()
         assert web.locator("[data-fa='app_info']").count() == 0, "a la web no hi ha d'haver el botó de l'app"; web.close()
         pg.goto(f"http://{CASA}/index.html?app=1"); pg.locator(".gominola").first.wait_for()
-        assert "grup" not in pg.locator(".graella").inner_text().lower()
+        assert not {"grup", "kahoot"} & set(pg.locator(".graella").inner_text().lower().split())
         n, mal, casa = pg.evaluate(ENRERE); print(motor, n, "jocs, enrere:", mal); assert n == 16 and not mal and casa is False
         mal = pg.evaluate(UN_PAS); print(motor, "un enrere, un nivell:", mal); assert not mal
-        pg.locator("[data-arg='Concurs']").click(); pg.locator("[data-fa='cat']").first.wait_for(); assert pg.locator("[data-fa='grup']").count() == 0
+        pg.locator("[data-arg='Concurs']").click(); pg.locator("[data-fa='cat']").first.wait_for(); assert "kahoot" not in pg.locator("#app").inner_text().lower(), "marca registrada"
+        assert pg.locator("[data-fa='grup']").count() == 0
         # el rellotge s'atura en segon pla
         pg.locator("[data-arg='barreja']").click(); pg.locator("#num").wait_for(); pg.wait_for_timeout(300)
         amaga = "(v) => { Object.defineProperty(document, 'hidden', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"
