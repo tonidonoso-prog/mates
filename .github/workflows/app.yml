@@ -61,17 +61,7 @@ jobs:
           xcodebuild -project mobil/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet build
           du -sh dd/Build/Products/Debug-iphonesimulator/App.app
       - name: Simuladors
-        run: |
-          mkdir -p captures; xcrun simctl list devices available
-          for T in "iPhone" "iPad"; do
-            ID=$(xcrun simctl list devices available | grep "$T" | head -1 | grep -oE "[0-9A-F-]{36}")
-            xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b >/dev/null
-            xcrun simctl install $ID dd/Build/Products/Debug-iphonesimulator/App.app
-            xcrun simctl launch $ID cat.aventuramatematica.app; sleep 25
-            xcrun simctl io $ID screenshot captures/ios-$T.png
-            xcrun simctl spawn $ID launchctl list | grep aventuramatematica || { echo "l'app s'ha tancat"; exit 1; }
-            xcrun simctl shutdown $ID
-          done
+        run: bash .github/app_ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "captures-ios-${{ matrix.mac }}", path: captures/ }
