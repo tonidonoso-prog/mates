@@ -1,8 +1,10 @@
 """Dins de l'emulador: obre els 16 jocs a l'app de debò, sona un MP3, el botó «enrere» funciona i el progrés hi és en tornar a obrir."""
+import json
 import subprocess
 import time
+import urllib.request
 
-from playwright.sync_api import sync_playwright
+import websocket
 
 APP = "cat.aventuramatematica.app"
 
@@ -15,14 +17,36 @@ def captura(nom):
     open(f"captures/android-{nom}.png", "wb").write(adb("exec-out", "screencap", "-p"))
 
 
-def pagina(p):
-    for _ in range(20):
-        pid = subprocess.run(["adb", "shell", "pidof", APP], capture_output=True, text=True).stdout.strip()
-        if pid:
-            break
-        time.sleep(1)
-    adb("forward", "tcp:9222", f"localabstract:webview_devtools_remote_{pid}")
-    b = p.chromium.connect_over_cdp("http://127.0.0.1:9222"); pg = b.contexts[0].pages[0]; pg.locator(".gominola").first.wait_for(timeout=30000); return pg
+class Pagina:
+    """La pàgina de dins de l'app, pel protocol de DevTools (Playwright no es pot connectar a un WebView)."""
+
+    def __init__(self):
+        for _ in range(20):
+            pid = subprocess.run(["adb", "shell", "pidof", APP], capture_output=True, text=True).stdout.strip()
+            if pid:
+                break
+            time.sleep(1)
+        adb("forward", "tcp:9222", f"localabstract:webview_devtools_remote_{pid}")
+        url = next(t for t in json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")) if t["type"] == "page")["webSocketDebuggerUrl"]
+        self.ws = websocket.create_connection(url, timeout=90, suppress_origin=True); self.n = 0
+        assert self.fins("document.querySelector('.gominola')"), "la portada no surt"
+
+    def js(self, codi):
+        self.n += 1; self.ws.send(json.dumps({"id": self.n, "method": "Runtime.evaluate", "params": {"expression": codi, "awaitPromise": True, "returnByValue": True, "userGesture": True}}))
+        while True:
+            r = json.loads(self.ws.recv())
+            if r.get("id") == self.n:
+                assert "exceptionDetails" not in r["result"], r["result"]["exceptionDetails"]; return r["result"]["result"].get("value")
+
+    def fins(self, codi, s=20):
+        for _ in range(s * 4):
+            if self.js(f"!!({codi})"):
+                return True
+            time.sleep(.25)
+        return False
+
+    def toca(self, sel, llavors):
+        self.js(f'document.querySelector("{sel}").click()'); assert self.fins(llavors), (sel, llavors); time.sleep(.5)
 
 
 JOCS = """async () => {
@@ -37,18 +61,18 @@ JOCS = """async () => {
   }
   return [ids.length, mal];
 }"""
-with sync_playwright() as p:
-    captura("portada"); pg = pagina(p)
-    n, mal = pg.evaluate(JOCS); print(n, "jocs | mal:", mal); assert n == 16 and not mal
-    dur = pg.evaluate("() => new Promise((r) => { const a = new Audio('veu_k/' + window.VEUK.sencers[0] + '.mp3'); a.onloadedmetadata = () => r(a.duration); a.onerror = () => r(0); a.load(); })")
-    print("MP3:", dur, "s"); assert dur > .3
-    assert pg.evaluate("() => fetch('https://example.com').then(() => 'surt', () => 'tallat')") == "tallat", "l'app pot sortir a internet"
-    pg.locator("[data-arg='Concurs']").click(); pg.wait_for_timeout(1200); captura("kahoot")
-    adb("shell", "input", "keyevent", "4"); pg.wait_for_timeout(1200); assert pg.locator(".graella").count() == 1, "el botó enrere no torna a la portada"
-    pg.locator("[data-arg='Concurs']").click(); pg.locator("[data-arg='Normal']").click(); pg.wait_for_timeout(1500)
-    adb("shell", "input", "keyevent", "4"); pg.wait_for_timeout(1000); adb("shell", "input", "keyevent", "4"); time.sleep(3)
-    assert APP not in adb("shell", "dumpsys", "activity", "activities").decode().split("ResumedActivity")[1][:200], "enrere a la portada no surt de l'app"
-    adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity"); time.sleep(8)
-    pg = pagina(p); assert "Normal" in pg.evaluate("() => localStorage.am_progres"), "no recorda el nivell"
-    pg.locator("[data-fa='app_info']").click(); pg.wait_for_timeout(1000); captura("families")
+captura("portada"); pg = Pagina()
+n, mal = pg.js(f"({JOCS})()"); print(n, "jocs | mal:", mal); assert n == 16 and not mal
+dur = pg.js("new Promise((r) => { const a = new Audio('veu_k/' + window.VEUK.sencers[0] + '.mp3'); a.onloadedmetadata = () => r(a.duration); a.onerror = () => r(0); a.load(); })")
+print("MP3:", dur, "s"); assert dur > .3
+assert pg.js("fetch('https://example.com', { mode: 'no-cors' }).then(() => 'surt', () => 'tallat')") == "tallat", "l'app pot sortir a internet"
+pg.toca("[data-arg='Concurs']", "document.querySelector('.categories')"); captura("kahoot")
+adb("shell", "input", "keyevent", "4"); assert pg.fins("document.querySelector('.graella')", 5), "el botó enrere no torna a la portada"
+pg.toca("[data-arg='Concurs']", "document.querySelector('.categories')"); pg.toca("[data-arg='Normal']", "document.querySelector(\"[data-arg='Normal'][aria-pressed='true']\")"); time.sleep(1.5)
+adb("shell", "input", "keyevent", "4"); assert pg.fins("document.querySelector('.graella')", 5)
+adb("shell", "input", "keyevent", "4"); time.sleep(3)
+davant = [x for x in adb("shell", "dumpsys", "activity", "activities").decode().splitlines() if "ResumedActivity" in x]; assert davant and not any(APP in x for x in davant), ("enrere a la portada no surt de l'app", davant)
+adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity"); time.sleep(6)
+pg = Pagina(); assert "Normal" in pg.js("localStorage.am_progres || ''"), "no recorda el nivell"
+pg.toca("[data-fa='app_info']", "document.querySelector('.info')"); captura("families")
 print("APP ANDROID OK")
