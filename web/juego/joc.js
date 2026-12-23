@@ -2625,10 +2625,11 @@
   let amagatDes = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { amagatDes = performance.now(); callaEn(); return; }
-    const fora = amagatDes ? performance.now() - amagatDes : 0; amagatDes = 0;
-    if (P && !P.respost) P.t0 += fora;
-    if (M && M.repte) M.repte.t0 += fora;
-    if (J && J.t0) J.t0 += fora;
+    const ara = performance.now(), des = amagatDes || ara; amagatDes = 0;
+    const pausa = (t0) => t0 + ara - Math.max(des, t0);          // si ha començat ja amagat, només compta des de llavors
+    if (P && !P.respost) P.t0 = pausa(P.t0);
+    if (M && M.repte) M.repte.t0 = pausa(M.repte.t0);
+    if (J && J.t0) J.t0 = pausa(J.t0);
     if (ac && ac.state !== "running") ac.resume().catch(() => {});
   });
 
@@ -2651,7 +2652,7 @@
       <article class="info"><h1>Per a les famílies</h1>
         <h2>Privacitat</h2>
         <p>El joc no demana cap nom, correu ni compte. No hi ha anuncis, ni compres, ni enllaços a fora, i funciona sense internet.</p>
-        <p>El nivell, els rècords i el que ja s'ha après es guarden només en aquest mòbil o tauleta. El joc no els envia enlloc. Si esborreu l'app, també s'esborren.</p>
+        <p>El nivell, els rècords i el que ja s'ha après es guarden només en aquest mòbil o tauleta. El joc no els envia enlloc. Si esborreu l'app, també s'esborren, tret que l'aparell en faci una còpia de seguretat, com la de l'iCloud.</p>
         <h2>Tornar a començar</h2>
         <p>Esborra els rècords, les estrelles, els adhesius i les lliçons fetes en aquest aparell.</p>${esborra}
         <h2>Crèdits</h2>
@@ -2676,7 +2677,10 @@
   function enrere() {
     if (vista === "inici") return false;
     if (!$capa.hidden) return true;
-    const b = $app.querySelector(".llico-cap .tanca, .navegacio .nav:not(.inici), [data-fa='sortir'], .navegacio .nav.inici") || [...$app.querySelectorAll("button")].find((x) => x.textContent.trim() === "Inici");
+    // per ordre de preferència i d'un en un: querySelector amb una llista torna el primer de la PÀGINA, i «Inici» hi surt abans que «‹ Dibuixos»
+    const fletxa = [...$app.querySelectorAll("button.nav")].find((x) => x.textContent.trim()[0] === "‹");
+    const b = $app.querySelector(".llico-cap .tanca") || fletxa || $app.querySelector("[data-fa='sortir']") || $app.querySelector("section.final [data-fa='ang_contes'], section.final [data-fa='ang_jocs'], section.final [data-fa='ang_cami']")
+      || $app.querySelector(".navegacio .nav.inici") || [...$app.querySelectorAll("button")].find((x) => x.textContent.trim() === "Inici");
     if (b) b.click(); else { callaEn(); aturaJoc(); vista = "inici"; pinta(); }
     return true;
   }

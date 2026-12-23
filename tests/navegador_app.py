@@ -36,6 +36,15 @@ ENRERE = """async () => {
   }
   return [ids.length, mal, window.__enrere()];
 }"""
+# un sol «enrere» puja un sol nivell: del dibuix a la galeria (no a la portada) i de les llistes d'anglès a la tria (verificador, 23 des 2026)
+UN_PAS = """async () => {
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (s) => document.querySelector(s), mal = [];
+  const toca = async (s) => { if (!$(s)) throw new Error("no hi és: " + s); $(s).click(); await espera(500); };
+  await toca("[data-arg='Colors']"); const n = document.querySelectorAll("#app button").length; await toca("#app button:not(.nav)"); if (!$("[data-fa='jn_cl_galeria']")) mal.push("no s'obre el dibuix");
+  window.__enrere(); await espera(500); if ($(".graella") || document.querySelectorAll("#app button").length !== n) mal.push("Coloreja"); window.__enrere(); await espera(500); if (!$(".graella")) mal.push("Coloreja, galeria");
+  for (const fa of ["ang_cami", "ang_contes", "ang_jocs"]) { await toca("[data-arg='Angles']"); await toca(`[data-fa='${fa}']`); window.__enrere(); await espera(500); if (!$("[data-fa='ang_jocs']") || $(".graella")) mal.push(fa); window.__enrere(); await espera(500); if (!$(".graella")) mal.push(fa + ", tria"); }
+  return mal;
+}"""
 with sync_playwright() as p:
     for motor in MOTORS:
         nav = getattr(p, motor).launch(); fora, errs = [], []
@@ -47,12 +56,16 @@ with sync_playwright() as p:
         pg.goto(f"http://{CASA}/index.html?app=1"); pg.locator(".gominola").first.wait_for()
         assert "grup" not in pg.locator(".graella").inner_text().lower()
         n, mal, casa = pg.evaluate(ENRERE); print(motor, n, "jocs, enrere:", mal); assert n == 16 and not mal and casa is False
+        mal = pg.evaluate(UN_PAS); print(motor, "un enrere, un nivell:", mal); assert not mal
         pg.locator("[data-arg='Concurs']").click(); pg.locator("[data-fa='cat']").first.wait_for(); assert pg.locator("[data-fa='grup']").count() == 0
         # el rellotge s'atura en segon pla
         pg.locator("[data-arg='barreja']").click(); pg.locator("#num").wait_for(); pg.wait_for_timeout(300)
         amaga = "(v) => { Object.defineProperty(document, 'hidden', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"
         pg.evaluate(amaga, True); a = int(pg.locator("#num").inner_text()); pg.wait_for_timeout(3000); pg.evaluate(amaga, False); pg.wait_for_timeout(300)
         b = int(pg.locator("#num").inner_text()); print(motor, "segons abans i després de 3 s fora:", a, b); assert a - b <= 1
+        # la pregunta següent comença ja amagada: en tornar no pot tenir més segons dels que toca
+        tot = pg.evaluate("() => +document.getElementById('num').textContent"); pg.locator(".resposta").first.click(); pg.wait_for_timeout(400); pg.evaluate(amaga, True); pg.wait_for_timeout(4500); pg.evaluate(amaga, False); pg.wait_for_timeout(300)
+        c = int(pg.locator("#num").inner_text()); print(motor, "segons de la pregunta següent:", c, "de", tot); assert 23 <= c <= 25
         pg.evaluate("() => window.__enrere()"); pg.wait_for_timeout(400)
         # sense micròfon als jocs d'anglès
         pg.evaluate("() => localStorage.setItem('am_progres', JSON.stringify({ nivell: 'Normal', records: { 'sumes|Normal': 900 } }))"); pg.reload()
