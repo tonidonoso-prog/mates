@@ -2763,20 +2763,54 @@ def _text_veu(q):
 
 
 def boto_escolta(q):
-    """🔊 Llegeix la pregunta en veu alta (veu del navegador, en catala si n'hi ha). Per als que encara
+    """🔊 Llegeix la pregunta i les respostes amb la veu gravada (la mateixa que el Kahoot de la cara nova). Per als que encara
     llegeixen a poc a poc: al benchmark de concursos, la lectura en veu alta es de pagament."""
     with st.container(key="escolta"):
         _boto_escolta_html(q)
 
 
+# Les regles de quins MP3 sonen son a web/juego/veu_kahoot.js. L'iframe hereta l'adreca de la pagina, i per aixo les rutes
+# relatives a component/app.aventura/ funcionen igual en local i a Streamlit Cloud. Si falta un MP3, llegeix la veu de l'aparell.
+_ESCOLTA_HTML = """
+<div style='text-align:center;margin:0'><button id='b' style='font-family:sans-serif;font-weight:700;font-size:20px;border:0;border-radius:30px;padding:10px 22px;background:#2D3436;color:white;cursor:pointer;'>🔊 ESCOLTA</button></div>
+<script src='component/app.aventura/veu_k/index.js'></script>
+<script src='component/app.aventura/veu_kahoot.js'></script>
+<script>
+(function () {
+  var q = __Q__, t = __T__, au = new Audio(), torn = 0;
+  function sintesi() {
+    var s = window.speechSynthesis; if (!s) return;
+    s.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = 'ca-ES'; u.rate = 0.9;
+    var v = s.getVoices().filter(function (x) { return /^ca/i.test(x.lang); })[0]; if (v) u.voice = v;
+    s.speak(u);
+  }
+  document.getElementById('b').onclick = function () {
+    var meu = ++torn, cua = [], i = 0;                     // un altre toc torna a comencar; el d'abans calla
+    au.pause(); if (window.speechSynthesis) speechSynthesis.cancel();
+    if (window.VK && window.VEUK) VK.frases(q).forEach(function (f, n) {
+      f.forEach(function (c, k) { cua.push(['component/app.aventura/' + VK.fitxer(c), n && !k ? 330 : 0]); });
+    });
+    if (!cua.length) return sintesi();
+    cua.slice(1).forEach(function (c) { var a = new Audio(); a.preload = 'auto'; a.src = c[0]; });
+    function falla() { if (meu !== torn) return; torn++; sintesi(); }
+    function toca() {
+      if (meu !== torn) return;
+      au.src = cua[i][0]; var p = au.play();
+      if (p && p.catch) p.catch(function (e) { if (!e || e.name !== 'AbortError') falla(); });
+    }
+    au.onerror = falla;
+    au.onended = function () { if (meu === torn && ++i < cua.length) setTimeout(toca, cua[i][1]); };
+    toca();
+  };
+})();
+</script>"""
+
+
 def _boto_escolta_html(q):
-    components.html(
-        "<div style='text-align:center;margin:0'><button id='b' style='font-family:sans-serif;font-weight:700;font-size:20px;border:0;border-radius:30px;"
-        "padding:10px 22px;background:#2D3436;color:white;cursor:pointer;'>🔊 ESCOLTA</button></div><script>"
-        "var t=" + json.dumps(_text_veu(q)) + ";document.getElementById('b').onclick=function(){"
-        "var s=window.speechSynthesis;if(!s)return;s.cancel();var u=new SpeechSynthesisUtterance(t);"
-        "u.lang='ca-ES';var v=s.getVoices().filter(function(x){return /^ca/i.test(x.lang);})[0];"
-        "if(v)u.voice=v;u.rate=0.9;s.speak(u);};</script>", height=60)
+    def js(x):
+        return json.dumps(x).replace("</", "<\\/")
+    dades = {k: q[k] for k in ("text", "opcions", "correcta")}
+    components.html(_ESCOLTA_HTML.replace("__Q__", js(dades)).replace("__T__", js(_text_veu(q))), height=60)
 
 
 def _cq_punts(n):
