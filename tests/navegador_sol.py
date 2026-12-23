@@ -67,7 +67,9 @@ with sync_playwright() as p:
             assert pg.locator("button[data-fa='nivell'][aria-pressed='true']").inner_text() == "Normal" and pg.locator("button[data-arg='sumes'] .rec").count() == 1; print(motor, "en tornar a obrir hi són el nivell i el rècord")
             for dolent in ('"x"', "[1", '{"nivell":3,"records":[1,"a"]}', '{"records":{"sumes|Normal":"<b>"}}'):          # dades malmeses: arrenca igual
                 pg.evaluate("(d) => localStorage.setItem('am_progres', d)", dolent); pg.reload(); pg.locator(".gominola").first.wait_for(timeout=8000)
-            pg.locator("button[data-fa='bloc'][data-arg='Concurs']").click(); pg.locator("button[data-fa='grup']").click(); pg.wait_for_url("**/?grup=1", timeout=8000)
+            if not DIRECTE:          # en viu, això ja obre la pàgina de Streamlit, que carrega scripts seus
+                pg.locator("button[data-fa='bloc'][data-arg='Concurs']").click(); pg.locator("button[data-fa='grup']").click(); pg.wait_for_url("**/?grup=1", timeout=8000); fora.clear()
+        assert not fora, fora
         assert not no_hi_son, no_hi_son; print(motor, "errors JS:", errs); assert not errs; nav.close()
     if not DIRECTE:
         # el que porta el joc a dins és el mateix que envia el servidor, i ?grup=1 obre el Kahoot en grup
