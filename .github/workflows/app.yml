@@ -1,0 +1,75 @@
+name: App iOS i Android
+# Compila l'app de mobil/ i l'obre en un emulador d'Android i en un simulador d'iPhone i iPad. No publica res a cap botiga.
+on:
+  push:
+    branches: [app]
+    paths: ["mobil/**", "web/juego/**", ".github/workflows/app.yml", ".github/app_android.*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: npm ci && npx cap sync android
+        working-directory: mobil
+      - run: ./gradlew --no-daemon assembleDebug bundleRelease
+        working-directory: mobil/android
+      - name: Permisos i mides
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); APK=mobil/android/app/build/outputs/apk/debug/app-debug.apk
+          $BT/aapt2 dump badging $APK | grep -E "package:|sdkVersion|targetSdk|uses-permission" || true
+          if $BT/aapt2 dump permissions $APK | grep -qE "INTERNET|RECORD_AUDIO|AD_ID"; then echo "permís de més"; exit 1; fi
+          unzip -l $APK | grep "\.so$" || echo "cap llibreria nativa (16 KB: bé)"
+          ls -lh $APK mobil/android/app/build/outputs/bundle/release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            mobil/android/app/build/outputs/apk/debug/app-debug.apk
+            mobil/android/app/build/outputs/bundle/release/*.aab
+      - run: pip install playwright==1.48.0
+      - name: Emulador
+        run: bash .github/app_android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-android, path: captures/ }
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npx cap sync ios
+        working-directory: mobil
+      - run: |
+          xcodebuild -version
+          xcodebuild -project mobil/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet build
+          du -sh dd/Build/Products/Debug-iphonesimulator/App.app
+      - name: Simuladors
+        run: |
+          mkdir -p captures; xcrun simctl list devices available
+          for T in "iPhone" "iPad"; do
+            ID=$(xcrun simctl list devices available | grep "$T" | head -1 | grep -oE "[0-9A-F-]{36}")
+            xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b >/dev/null
+            xcrun simctl install $ID dd/Build/Products/Debug-iphonesimulator/App.app
+            xcrun simctl launch $ID cat.aventuramatematica.app; sleep 25
+            xcrun simctl io $ID screenshot captures/ios-$T.png
+            xcrun simctl spawn $ID launchctl list | grep aventuramatematica || { echo "l'app s'ha tancat"; exit 1; }
+            xcrun simctl shutdown $ID
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-ios, path: captures/ }

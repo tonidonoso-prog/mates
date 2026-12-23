@@ -22,11 +22,14 @@
   // SOL: el joc s'ha obert directament (com a app, o amb la seva pròpia adreça), sense Streamlit al voltant. La portada i els temes surten
   // de portada_dades.js i el nivell i els rècords es desen en aquest dispositiu. Dins de Streamlit, tot com sempre.
   const SOL = window.parent === window, CLAU_PR = "am_progres", WEB = "https://aventura-matematica.streamlit.app/";
+  // APP: el mateix joc instal·lat (Capacitor, mobil/). No surt mai de l'app (normes d'apps infantils): sense Kahoot en grup, que és a la web, ni
+  // micròfon, i amb la pantalla de privacitat i crèdits. ?app=1 = provar-ho al navegador.
+  const APP = SOL && (!!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /[?&]app=1\b/.test(location.search));
   function argsSol() {
     const D = window.PD, d = new Date(), avui = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
     let pr = null; try { pr = JSON.parse(localStorage.getItem(CLAU_PR) || "null"); } catch (e) { /* mode privat */ }
     pr = pr && typeof pr === "object" ? pr : {};
-    const blocs = D.blocs.map((b) => Object.assign({}, b, { nou: !!b.nou_fins && avui <= b.nou_fins }));
+    const blocs = D.blocs.map((b) => Object.assign({}, b, APP && b.id === "Concurs" ? { desc: "Preguntes de tot, contra el rellotge" } : {}, { nou: !!b.nou_fins && avui <= b.nou_fins }));
     const records = {}; for (const [k, v] of Object.entries(pr.records && typeof pr.records === "object" ? pr.records : {})) if (Number.isFinite(v)) records[k] = v;
     // el KAHOOT el primer, després els nous i després la resta (com blocs_ordenats() d'app.py)
     return Object.assign({}, D, { blocs: [blocs.filter((b) => b.id === "Concurs"), blocs.filter((b) => b.id !== "Concurs" && b.nou), blocs.filter((b) => b.id !== "Concurs" && !b.nou)].flat(),
@@ -34,6 +37,7 @@
   }
   function fesSol(accio, x) {
     if (accio === "final") { const k = x.tema + "|" + x.nivell; A.records[k] = Math.max(A.records[k] || 0, x.punts || 0); }
+    if (accio === "bloc" && APP) return;
     if (accio === "bloc") { location.href = WEB + "?grup=1"; return; }          // el Kahoot en grup necessita el servidor
     if (accio === "final" || accio === "nivell") try { localStorage.setItem(CLAU_PR, JSON.stringify({ nivell: A.nivell, records: A.records })); } catch (e) { /* mode privat */ }
   }
@@ -76,7 +80,7 @@
     if (A.partida && pendent && A.partida.id === pendent) {
       pendent = null;
       comencaPartida(A.partida);
-    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi", "robot", "robot_fi", "sudoku", "sudoku_fi", "jn", "jn_fi"].indexOf(vista) < 0) {
+    } else if (["partida", "carregant", "mates", "informe", "recta", "angles", "angles_tria", "llico", "angles_fi", "contes", "jocs", "joc_ang", "album", "familia", "llegir", "llegir_joc", "llegir_fi", "robot", "robot_fi", "sudoku", "sudoku_fi", "jn", "jn_fi", "app_info"].indexOf(vista) < 0) {
       const r = document.getElementById("rodet"), y = r ? r.scrollTop : 0;
       pinta();
       if (r) r.scrollTop = y;            // la mateixa pantalla refrescada: no ha de saltar a dalt
@@ -193,6 +197,7 @@
     else if (fa === "sortir") { atura(); vista = cat ? "temes" : "categories"; pinta(); }
     else if (fa === "antic") demana("antic");
     else if (fa === "grup") demana("bloc", { bloc: "Concurs" });
+    else if (/^app_/.test(fa)) accioApp(fa);
     else if (fa === "ang_inici") { vista = "inici"; pinta(); }
     else if (fa === "ang_cami" || fa === "ang_surt" || fa === "ang_contes") {
       callaEn();
@@ -272,7 +277,7 @@
     const blocs = A.blocs.map((b, i) =>
       `<button class="gominola${b.nou ? " nou" : ""}" style="--c:${COLORS[i % COLORS.length]}" data-fa="bloc" data-arg="${esc(b.id)}">
         <img src="${img(b.img)}" alt=""><span class="nom">${esc(b.nom)}</span><span class="desc">${esc(b.desc)}</span></button>`).join("");
-    $app.innerHTML = `<section class="graella" aria-label="Jocs">${blocs}</section>`;
+    $app.innerHTML = `<section class="graella" aria-label="Jocs">${blocs}</section>${APP ? '<button class="boto-familia" data-fa="app_info">Per a les famílies</button>' : ""}`;
   }
 
   function pintaCategories() {
@@ -289,11 +294,11 @@
           <img src="${img("barreja")}" alt=""><span class="nom">Barreja de tot</span><span class="desc">Una mica de cada</span></button>
         ${cats}
       </section>
-      <h2 class="seccio">Tota la classe alhora</h2>
+      ${APP ? "" : `<h2 class="seccio">Tota la classe alhora</h2>
       <button class="targeta-grup" data-fa="grup">
         <img src="${img("festa")}" alt="">
         <span><b>Kahoot en grup</b>${SOL && !navigator.onLine ? "Ara no hi ha connexió: per jugar en grup cal internet. " : ""}Una pantalla gran per a tothom i cada nen o nena respon amb el seu mòbil o tauleta.</span>
-        <span class="fletxa" aria-hidden="true">›</span></button>`;
+        <span class="fletxa" aria-hidden="true">›</span></button>`}`;
   }
 
   function pintaTemes() {
@@ -697,6 +702,7 @@
     adalt();
     atura();
     rellotge = setInterval(() => {
+      if (document.hidden) return;                    // app o pestanya en segon pla: el temps no corre
       const passat = (performance.now() - P.t0) / 1000, queda = Math.max(0, P.segons - passat);
       const num = document.getElementById("num"), arc = document.getElementById("arc");
       if (!num) return;
@@ -2196,7 +2202,7 @@
     { id: "sons", e: "🔤", en: "First sounds", ca: "Amb quina lletra comença?", c: "#B8741A" },
     { id: "repassa", e: "🔁", en: "Practise", ca: "Les paraules que t'han costat", c: "#3B2A5C" },
     { id: "say", e: "🎤", en: "Say it!", ca: "Escolta, grava't i compara", c: "#F2544A" },
-  ];
+  ].filter((j) => !(APP && j.id === "say"));          // a l'app no es demana el micròfon
   function aturaJoc() { if (G && G.rellotge) clearInterval(G.rellotge); G = null; }
   function pintaJocs() {
     vista = "jocs"; agCarrega();
@@ -2245,6 +2251,7 @@
       const ws = pool.splice(0, 4);
       G = { id, pool, esq: ws.slice(), dre: barreja(ws.slice()), sel: {}, punts: 0, queda: 60, rellotge: 0 };
       G.rellotge = setInterval(() => {
+        if (document.hidden) return;
         if (!G || G.id !== "rapid") return;
         G.queda -= 1;
         const t = document.getElementById("temps"); if (t) t.textContent = "⏱ " + G.queda;
@@ -2614,5 +2621,74 @@
     setTimeout(seguent, vista === "final" ? 1200 : 0);
   }
 
-  if (SOL) { A = argsSol(); pinta(); }
+  // ---------------------------------------------------------------- segon pla i APP
+  let amagatDes = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { amagatDes = performance.now(); callaEn(); return; }
+    const fora = amagatDes ? performance.now() - amagatDes : 0; amagatDes = 0;
+    if (P && !P.respost) P.t0 += fora;
+    if (M && M.repte) M.repte.t0 += fora;
+    if (J && J.t0) J.t0 += fora;
+    if (ac && ac.state !== "running") ac.resume().catch(() => {});
+  });
+
+  const CREDITS = [
+    ["Dibuixos 3D", "Fluent Emoji, de Microsoft (llicència MIT)."],
+    ["Dibuixos per pintar", "OpenMoji, openmoji.org (CC BY-SA 4.0)."],
+    ["Veu en català", "Veu «Ona», feta amb Piper i el corpus Festcat de la Universitat Politècnica de Catalunya (CC BY-SA 3.0 ES). Les gravacions es comparteixen amb la mateixa llicència."],
+    ["Veu en anglès", "Veu «Cori», feta amb Piper a partir de gravacions de domini públic de Cori Samuel (LibriVox). Dues paraules són d'una veu del corpus OpenSLR 83 (CC BY-SA 4.0)."],
+    ["Lletres", "Andika, de SIL International, i Lilita One, de Juan Montoreano (SIL Open Font License 1.1)."],
+  ];
+  function pintaInfo(pas) {
+    vista = "app_info";
+    const esborra = pas && pas.a
+      ? `<p>Per esborrar-ho tot, una persona adulta ha d'escriure quant fan <b>${pas.a} × ${pas.b}</b>.</p>
+         <div class="fila-esborra"><input id="porta-adults" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Quant fan ${pas.a} per ${pas.b}?">
+         <button class="boto" style="--c:#D93A30" data-fa="app_esborra_si">Esborra-ho tot</button></div>
+         <button class="boto secundari" data-fa="app_info">No, deixa-ho com està</button>${pas.mal ? "<p role='alert'><b>El resultat no és aquest. No s'ha esborrat res.</b></p>" : ""}`
+      : `${pas && pas.fet ? "<p role='status'><b>Fet: el joc torna a començar de zero.</b></p>" : ""}<button class="boto secundari" data-fa="app_esborra">Esborra el progrés</button>`;
+    $app.innerHTML = `<nav class="navegacio">${botoInici()}</nav>
+      <article class="info"><h1>Per a les famílies</h1>
+        <h2>Privacitat</h2>
+        <p>El joc no demana cap nom, correu ni compte. No hi ha anuncis, ni compres, ni enllaços a fora, i funciona sense internet.</p>
+        <p>El nivell, els rècords i el que ja s'ha après es guarden només en aquest mòbil o tauleta. El joc no els envia enlloc. Si esborreu l'app, també s'esborren.</p>
+        <h2>Tornar a començar</h2>
+        <p>Esborra els rècords, les estrelles, els adhesius i les lliçons fetes en aquest aparell.</p>${esborra}
+        <h2>Crèdits</h2>
+        <dl>${CREDITS.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
+      </article>`;
+    if (pas && pas.a) { const i = document.getElementById("porta-adults"); i.scrollIntoView({ block: "center" }); i.focus({ preventScroll: true }); } else adalt();
+  }
+  let portaAdults = null;
+  function accioApp(fa) {
+    const nova = () => (portaAdults = { a: 12 + Math.floor(Math.random() * 7), b: 6 + Math.floor(Math.random() * 4) });
+    if (fa === "app_info") pintaInfo();
+    else if (fa === "app_esborra") pintaInfo(nova());
+    else if (fa === "app_esborra_si" && portaAdults) {
+      if (+document.getElementById("porta-adults").value !== portaAdults.a * portaAdults.b) return pintaInfo(Object.assign(nova(), { mal: true }));
+      try { Object.keys(localStorage).filter((k) => /^am_/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* mode privat */ }
+      try { sessionStorage.setItem("am_net", "1"); } catch (e) { /* mode privat */ }
+      location.reload();                              // també buida el que els jocs tenen a la memòria
+    }
+  }
+
+  // Botó o gest «enrere» d'Android: fa el mateix que el botó d'enrere que es veu a la pantalla. Retorna false si ja som a la portada.
+  function enrere() {
+    if (vista === "inici") return false;
+    if (!$capa.hidden) return true;
+    const b = $app.querySelector(".llico-cap .tanca, .navegacio .nav:not(.inici), [data-fa='sortir'], .navegacio .nav.inici") || [...$app.querySelectorAll("button")].find((x) => x.textContent.trim() === "Inici");
+    if (b) b.click(); else { callaEn(); aturaJoc(); vista = "inici"; pinta(); }
+    return true;
+  }
+  if (APP) {
+    window.__enrere = enrere;
+    const C = window.Capacitor;
+    if (C && C.addListener && C.isNativePlatform()) C.addListener("App", "backButton", () => { if (!enrere()) C.nativePromise("App", "minimizeApp", {}).catch(() => {}); });
+  }
+
+  if (SOL) {
+    A = argsSol(); pinta();
+    let net = null; try { net = sessionStorage.getItem("am_net"); sessionStorage.removeItem("am_net"); } catch (e) { /* mode privat */ }
+    if (APP && net) pintaInfo({ fet: true });
+  }
 })();

@@ -756,3 +756,14 @@ button.rb-ordre::after { content: ""; position: absolute; inset: -4px; }      /*
   .pregunta:has(.rellotge-dib) .enunciat { font-size: 1.15rem; }
   .rellotge-dib { height: 2.1em !important; }
 }
+
+/* ---------- app: pantalla «Per a les famílies» ---------- */
+.info { max-width: 42rem; margin: 0 auto 30px; background: var(--blanc); border-radius: 26px; padding: 22px 20px 26px; box-shadow: var(--ombra); font-size: 1.05rem; line-height: 1.5; }
+.info h1, .info h2 { font-family: var(--titol); font-weight: 400; margin: 0 0 8px; }
+.info h1 { font-size: 1.8rem; }
+.info h2 { font-size: 1.35rem; margin-top: 26px; }
+.info p { margin: 0 0 10px; }
+.info dl { margin: 0; } .info dt { font-weight: 700; } .info dd { margin: 0 0 10px; color: var(--tinta-suau); overflow-wrap: anywhere; }
+.info .boto.secundari { background: #EEE8FA; }
+.fila-esborra { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.fila-esborra input { width: 6.5rem; font: inherit; font-size: 1.4rem; text-align: center; color: var(--tinta); border: 3px solid var(--tinta-suau); border-radius: 16px; padding: 8px; }

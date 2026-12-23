@@ -1,0 +1,9 @@
+{
+  "appId": "cat.aventuramatematica.app",
+  "appName": "Aventura Matemàtica",
+  "webDir": "../web/juego",
+  "backgroundColor": "#7FD3F7",
+  "zoomEnabled": false,
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}
