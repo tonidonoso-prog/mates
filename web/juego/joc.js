@@ -44,6 +44,8 @@
     if (!e.data || e.data.type !== "streamlit:render") return;
     A = e.data.args || {};
     if (A.ack) perEnviar = perEnviar.filter((a) => A.ack.indexOf(a.id) < 0);
+    // nivell acabat de triar que Python encara no ha confirmat: un refresc endarrerit no el pot tornar enrere
+    const nv = perEnviar.filter((a) => a.accio === "nivell").pop(); if (nv) A.nivell = nv.nivell;
     if (A.lot && lotDemanat && A.lot.id === lotDemanat) {
       lotDemanat = null;
       if (M && A.lot.joc === M.joc && A.lot.op === M.op && A.lot.nivell === A.nivell) {
@@ -332,6 +334,11 @@
   }
   function demanaLot() {
     if (lotDemanat) return;
+    if (window.EX) {             // es fan al mateix mòbil (kahoot_preguntes.js), sense esperar el servidor
+      M.cua = M.cua.concat(EX.lot(M.joc, M.op, A.nivell, M.cua.concat(M.actual ? [M.actual] : [])));
+      if (!M.actual && vista === "mates") seguentMates();
+      return;
+    }
     lotDemanat = "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     demana("lot", { joc: M.joc, op: M.op, nivell: A.nivell, id: lotDemanat });
   }
@@ -378,9 +385,10 @@
     let t = esc(p[0]).replace(/ x /g, " × ").replace(/ - /g, " − ");
     // piràmide: la resposta s'escriu a la pedra de dalt (abans hi havia un segon "?" a sota que confonia)
     if (p[2]) return `<div class="piramide">${p[2].replace("<div class='brick ask'>?</div>", "<div class='brick ask'>" + caixaEscrit() + "</div>")}</div>`;
-    const llarg = p[0].length > 16;
+    // «488 + 488 = ?» en lletra grossa sortia de la targeta en tots els mòbils: a partir de 12 caràcters, lletra mitjana
+    const n = p[0].length + (t.indexOf("?") >= 0 ? 0 : 4), mida = n > 16 ? " llarga" : n >= 12 ? " mitjana" : "";
     t = t.indexOf("?") >= 0 ? t.replace("?", caixaEscrit()) : t + " = " + caixaEscrit();
-    return `<p class="operacio${llarg ? " llarga" : ""}">${t}</p>`;
+    return `<p class="operacio${mida}">${t}</p>`;
   }
 
   function pintaMates() {

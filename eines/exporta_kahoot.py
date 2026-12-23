@@ -10,6 +10,7 @@ Formes:  b = banc    [nivell, emoji, pregunta, bona, enganyoses...]
          m = barreja de dos temes: [base, extra, probabilitat de l'extra]
 "|codi" = les dades que necessiten els temes amb codi propi (paraules, enunciats dels problemes, grups de l'intrús...) i la llista de temes.
 """
+import ast
 import json
 import pathlib
 import sys
@@ -70,10 +71,14 @@ def codi(CT):
                             llocs.append([i, falses])
                 if llocs:
                     lletra[diff].append([w, cat, *llocs])
+    ajuda = next(ast.literal_eval(n.value) for n in ast.parse((ARREL / "app.py").read_text(encoding="utf-8")).body
+                 if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "AJUDA_CALCUL")
     return {"temes": [[t, c] for t, _, c in CT.TEMES], "coses": CT._COSES, "problemes": CT._PROBLEMES, "problemes_x": CT._PROBLEMES_X,
             "abc": CT._PARAULES_ABC, "en_num": CT._EN_NUM, "en_desenes": list(CT._EN_DESENES.items()), "dies": CT._DIES, "mesos": CT._MESOS,
             "intrus": CT._INTRUS, "series_dib": CT._SERIES_DIB, "animals": [x for x in ns["DIBUIXOS"] if not x[0].startswith("data:")][:40],
-            "calcul": [k for k in ns["CALCUL_ALL"] if k != "Piràmide"], "lletra": lletra}
+            "calcul": [k for k in ns["CALCUL_ALL"] if k != "Piràmide"], "lletra": lletra,
+            # joc de Càlcul mental i Repte
+            "calcul_tots": ns["CALCUL_ALL"], "calcul_noms": {k: l.capitalize() for l, k in ns["CALCUL_KINDS"]}, "ajuda": ajuda}
 
 
 def text():

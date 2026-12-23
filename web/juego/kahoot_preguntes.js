@@ -1,5 +1,6 @@
 /* Preguntes del KAHOOT fetes al mateix mòbil (23 des 2026), sense esperar el servidor: primer pas per a l'app d'iOS i Android.
    Les llistes (kahoot_dades.js) surten de Python amb eines/exporta_kahoot.py; els temes amb codi propi s'escriuen aquí i a Python.
+   També hi ha els exercicis de Mates, Càlcul mental i Repte (window.EX).
    Hi són TOTS els temes i les barreges: joc.js ja no en demana cap a Python. Cada tema ha de donar les MATEIXES preguntes que el seu
    generador de concurs_temes.py / app.py, que el Kahoot en grup encara fa servir: ho comprova tests/test_kahoot_js.py. */
 (function (arrel) {
@@ -151,16 +152,24 @@
   // ---------------------------------------------------------------- els que a Python són a app.py
   const properes = (n) => perOrdre([-10, -5, -2, -1, 1, 2, 5, 10].map((d) => n + d).filter((v) => v >= 0), (v) => Math.abs(v - n) + atzar() * 4).slice(0, 3);
   const compte = (text, bona) => num(text, bona, properes(bona));
-  function sumes(nivell) {
+  // les operacions: les fan servir el Kahoot i el joc de Mates; tornen [text, resposta] amb la «x» i el «-» de make_math()
+  const OPERA = {};
+  OPERA.Sumes = (nivell) => {
     const porta = ([a, b]) => a % 10 + b % 10 >= 10, desena = ([a, b]) => Math.floor(a / 10) % 10 + Math.floor(b / 10) % 10 >= 10;
     const [a, b] = segons(nivell, () => dos(2, 9, 2, 9, (c) => c[0] + c[1] >= 5), () => dos(11, 49, 11, 49, porta), () => dos(101, 499, 101, 499, (c) => porta(c) || desena(c)))();
-    return compte(`${a} + ${b} = ?`, a + b);
-  }
-  function restes(nivell) {
+    return [`${a} + ${b}`, a + b];
+  };
+  OPERA.Restes = (nivell) => {
     const porta = (minim) => ([a, b]) => a - b >= minim && a % 10 < b % 10;
     const [a, b] = segons(nivell, () => dos(5, 18, 2, 9, (c) => c[0] - c[1] >= 1), () => dos(21, 80, 11, 60, porta(5)), () => dos(150, 900, 30, 400, porta(30)))();
-    return compte(`${a} - ${b} = ?`, a - b);
-  }
+    return [`${a} - ${b}`, a - b];
+  };
+  OPERA["Multiplicació"] = (nivell) => {
+    const [a, b] = segons(nivell, () => dos(2, 5, 2, 10), () => dos(3, 10, 3, 10, (c) => Math.max(...c) >= 6), () => dos(6, 12, 11, 30, (c) => c[1] % 10 !== 0))();
+    return [`${a} x ${b}`, a * b];
+  };
+  const delKahoot = (op) => (nivell) => { const [text, bona] = OPERA[op](nivell); return compte(text + " = ?", bona); };
+  const sumes = delKahoot("Sumes"), restes = delKahoot("Restes");
   function taules(nivell) {
     let a = un(segons(nivell, [2, 5, 10], [2, 3, 4, 5, 6, 7, 8, 9], [6, 7, 8, 9])), b = enter(2, 10); if (atzar() >= .5) [a, b] = [b, a];
     return num(`${a} × ${b} = ?`, a * b, barreja([a * (b - 1), a * (b + 1), (a - 1) * b, (a + 1) * b, a * b + 1, a * b - 2]).filter((v) => v > 0));
@@ -189,7 +198,7 @@
     Meitats(v) { const n = segons(v, () => fins(() => enter(1, 10) * 2, (x) => x >= 4), () => fins(() => enter(6, 50) * 2, rodo), () => fins(() => enter(51, 200) * 2, rodo))(); return [`MEITAT DE ${n}`, n / 2]; },
     Repartir(v) { const d = enter(...segons(v, [2, 3], [2, 5], [3, 9])), r = enter(...segons(v, [2, 5], [3, 10], [5, 20])); return [`REPARTEIX ${d * r} EN ${d} GRUPS IGUALS`, r]; },
     Desenes(v) { const n = segons(v, () => enter(2, 9) * 10, () => fins(() => enter(30, 300), rodo), () => fins(() => enter(300, 3000), rodo))(); return [`QUANTES DESENES HI HA A ${n}?`, Math.floor(n / 10)]; },
-    Inversa(v) { const [a, b] = segons(v, () => dos(2, 5, 2, 6), () => dos(3, 10, 3, 10, (c) => Math.max(...c) >= 6), () => dos(6, 12, 6, 20, (c) => c[0] * c[1] >= 80))(); return [`? × ${a} = ${a * b}`, b]; },
+    Inversa(v) { const [a, b] = segons(v, () => dos(2, 5, 2, 6), () => dos(3, 10, 3, 10, (c) => Math.max(...c) >= 6), () => dos(6, 12, 6, 20, (c) => c[0] * c[1] >= 80))(); return [`? x ${a} = ${a * b}`, b]; },
     Suma3(v) { const s = [0, 0, 0].map(() => enter(...segons(v, [1, 9], [5, 30], [20, 99]))); return [s.join(" + "), s[0] + s[1] + s[2]]; },
     Problema(v) {
       const [lo, hi] = segons(v, [2, 10], [5, 40], [20, 150]), t = enter(0, 3);
@@ -199,7 +208,13 @@
       const a = enter(lo + 5, hi), b = enter(Math.max(2, lo), Math.max(lo + 2, Math.floor(a / 2))); return [`UN AUTOBÚS PORTA ${a} PERSONES I EN BAIXEN ${b}. QUANTES QUEDEN?`, a - b];
     },
   };
-  const calcul = (nivell) => compte(...CALCUL[un(C().calcul)](nivell));
+  CALCUL["Piràmide"] = (v) => {                                          // només al joc de Càlcul mental: porta el dibuix com a tercer element
+    const base = Array.from({ length: v === "Fàcil" ? 2 : 3 }, () => enter(...segons(v, [1, 9], [3, 20], [15, 60])));
+    let f = base; while (f.length > 1) f = f.slice(1).map((x, i) => f[i] + x);
+    const fila = (dins) => `<div class='pyr-row'>${dins}</div>`, mig = base.length === 2 ? "" : fila("<div class='brick empty'>+</div>".repeat(base.length - 1));
+    return ["PIRÀMIDE", f[0], "<div class='pyr'>" + fila("<div class='brick ask'>?</div>") + mig + fila(base.map((b) => `<div class='brick'>${b}</div>`).join("")) + "</div>"];
+  };
+  const calcul = (nivell) => { const [text, bona] = CALCUL[un(C().calcul)](nivell); return compte(text.replace(" x ", " × "), bona); };
   function animals() { const t = mostra(C().animals, 4); return q("Quin animal és?", t[0][1], t.slice(1).map((x) => x[1]), t[0][0]); }
   function lletra(nivell) {                                              // cap lletra falsa forma una altra paraula: ho calcula exporta_kahoot.py
     const [w, grup, ...llocs] = un(C().lletra[nivell]), [i, falses] = un(llocs), p = [...w], bona = p[i]; p[i] = "_";
@@ -252,5 +267,23 @@
     try { localStorage.setItem(CLAU, JSON.stringify(mem)); } catch (e) { /* mode privat: no es desa */ }
     return tria;
   }
+  // ---------------------------------------------------------------- Mates, Càlcul mental i Repte (joc.js): abans, l'acció «lot» d'app.py
+  // un exercici: [text, resposta, dibuix o null, tipus, ajuda]
+  function exercici(joc, op, nivell) {
+    if (joc === "Repte" && atzar() < .5) return [...OPERA[un(Object.keys(OPERA))](nivell), null, "Càlcul", ""];     // meitat operacions, meitat càlcul mental
+    if (joc === "Mates") { op = propi(OPERA, op) ? op : "Sumes"; return [...OPERA[op](nivell), null, op, ""]; }
+    const k = joc === "Calcul" && propi(CALCUL, op) ? op : un(C().calcul_tots), [text, bona, dibuix] = CALCUL[k](nivell);
+    return [text, bona, dibuix || null, C().calcul_noms[k], C().ajuda[k]];
+  }
+  // una tanda; cap exercici no és igual que un dels 5 d'abans
+  function lot(joc, op, nivell, abans) {
+    const clauEx = (p) => p[0] + (p[2] || ""), ultims = (abans || []).map(clauEx), out = [];
+    for (let i = 0; i < (joc === "Repte" ? 10 : 20); i++) {
+      const p = fins(() => exercici(joc, op, nivell), (x) => !ultims.slice(-5).includes(clauEx(x)));
+      ultims.push(clauEx(p)); out.push(p);
+    }
+    return out;
+  }
+  arrel.EX = { exercici: exercici, lot: lot };
   arrel.KP = { te: te, pregunta: pregunta, partida: partida, atzar: (f) => { atzar = f; } };
 })(typeof window === "object" ? window : globalThis);

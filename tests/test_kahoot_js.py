@@ -1,6 +1,6 @@
 """Els temes del Kahoot que es fan al mòbil (web/juego/kahoot_preguntes.js) donen EXACTAMENT les mateixes preguntes que Python.
 
-    python3 tests/test_kahoot_js.py [llistes | codi | barreges]      sense res, tot; les tres parts es poden passar alhora
+    python3 tests/test_kahoot_js.py [llistes | codi | barreges | exercicis]      sense res, tot; les parts es poden passar alhora
 """
 import bisect
 import collections
@@ -23,7 +23,7 @@ const [tema, N] = [process.argv[1], +process.argv[2]], out = {};
 for (const d of ['Fàcil', 'Normal', 'Difícil']) out[d] = Array.from({ length: N }, () => KP.pregunta(tema, d));
 out.partides = Array.from({ length: 6 }, () => KP.partida(tema, 'Difícil', 10).map((p) => p.emoji));
 console.log(JSON.stringify(out));"""
-ns = generador(); PARTS = sys.argv[1:] or ["llistes", "codi", "barreges"]; assert set(PARTS) <= {"llistes", "codi", "barreges"}, PARTS
+ns = generador(); PARTS = sys.argv[1:] or ["llistes", "codi", "barreges", "exercicis"]; assert set(PARTS) <= {"llistes", "codi", "barreges", "exercicis"}, PARTS
 
 
 def clau(q):
@@ -194,6 +194,51 @@ for t in toca:
         k_ = max(((ks(xa[k], xb[k]), k) for k in set(xa) | set(xb) if len(xa[k]) + len(xb[k]) > 100), default=(0, ""), key=lambda x: x[0]); assert k_[0] < 2.7, (t, diff, "números amb una altra distribució", k_)
         linia.append(f"{pitjor[0]:.1f}/{k_[0]:.1f}")
     print(t, "bona recalculada i" if t in codi else "", "mateixes freqüències que Python:", " ".join(linia))
+
+# ---- Mates, Càlcul mental i Repte: cada exercici, el mateix que faria app.py, i la resposta tornada a calcular
+if "exercicis" in PARTS:
+    JS3 = JS[:JS.index("const [tema, N]")] + """const N = +process.argv[1], out = {}, lots = {};
+for (const [j, op] of JSON.parse(process.argv[2])) for (const d of ['Fàcil', 'Normal', 'Difícil']) { const k = [j, op, d].join('|');
+  out[k] = Array.from({ length: N }, () => EX.exercici(j, op, d)); lots[k] = Array.from({ length: 40 }, () => EX.lot(j, op, d)); }
+process.stdout.write(JSON.stringify([out, lots]));"""
+    OPS_, KINDS = [m for _, m, _ in ns["OPS"]], [k for _, k in ns["CALCUL_KINDS"]]
+    jocs = [("Mates", o) for o in OPS_] + [("Calcul", k) for k in KINDS] + [("Repte", "")]
+    out, lots = json.loads(subprocess.run(["node", "-e", JS3, str(M), json.dumps(jocs)], cwd=ARREL, capture_output=True, text=True, check=True).stdout)
+    noms, ajuda = cx["calcul_noms"], cx["ajuda"]; assert set(ajuda) == set(ns["CALCUL_ALL"])
+
+    def d_app(joc, op, diff):          # com l'acció «lot» d'app.py
+        if joc == "Mates" or joc == "Repte" and ns["random"].random() < .5:
+            o = op or ns["random"].choice(OPS_); return [*ns["make_math"](diff, o), None, op or "Càlcul", ""]
+        k = op if op and op != "Tots" else ns["random"].choice(ns["CALCUL_ALL"]); return [*ns["make_calcul"](diff, k), noms[k], ajuda[k]]
+
+    def resposta(text, dib):
+        if dib:
+            v = [int(x) for x in re.findall(r"'brick'>(\d+)<", dib)]
+            assert dib == ns["_pyramid_html"](v); return v[0] + v[1] if len(v) == 2 else v[0] + 2 * v[1] + v[2]
+        if re.fullmatch(r"\d+ [-+x] \d+", text):
+            return eval(text.replace("x", "*"))
+        return None
+    for joc, op in jocs:
+        linia = []
+        for diff in CT.NIVELLS:
+            k = f"{joc}|{op}|{diff}"; a, b, xa, xb = collections.Counter(), collections.Counter(), collections.defaultdict(list), collections.defaultdict(list)
+            for qs, cc, xx in (([d_app(joc, op, diff) for _ in range(M)], a, xa), (out[k], b, xb)):
+                for text, bona, dib, tipus, aj in qs:
+                    r = resposta(text, dib)
+                    if r is None:
+                        assert valen("calcul", text.replace("x", "*"), "", [str(bona), str(bona + 1), str(bona - 1)]) == [str(bona)], (k, text, bona)
+                    else:
+                        assert r == bona, (k, text, bona)
+                    assert isinstance(bona, int) and 0 < bona < 100000, (k, text, bona)          # el teclat no té signe ni coma i hi caben 5 xifres
+                    t_ = text + re.sub(r"<[^>]*>", " ", dib or ""); u, v = trets(t_, "", [str(bona)], str(bona)); cc.update([*u, (tipus, aj)])
+                    for n_, x in v:
+                        xx[n_].append(x)
+            pitjor = max(((abs(a[i] - b[i]) / (a[i] + b[i]) ** .5, i) for i in set(a) | set(b)), key=lambda x: x[0]); assert pitjor[0] < 6, (k, pitjor)
+            k_ = max(((ks(xa[i], xb[i]), i) for i in set(xa) | set(xb) if len(xa[i]) + len(xb[i]) > 100), default=(0, ""), key=lambda x: x[0]); assert k_[0] < 2.7, (k, k_)
+            linia.append(f"{pitjor[0]:.1f}/{k_[0]:.1f}")
+            for l in lots[k]:
+                c = [p[0] + (p[2] or "") for p in l]; assert len(l) == (10 if joc == "Repte" else 20) and all(c[i] not in c[max(0, i - 5):i] for i in range(len(c))), (k, "exercici repetit", c)
+        print(joc, op, "resposta recalculada i mateixes freqüències que Python:", " ".join(linia))
 
 # ---- cada tros de les preguntes fetes al mòbil té el seu MP3
 qs = [{"text": q[0], "emoji": q[1], "correcta": q[2], "opcions": q[3:]} for k, v in js.items() for q in v[:1500]]
