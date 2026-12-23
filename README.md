@@ -37,6 +37,11 @@ Aquesta aplicació està optimitzada per ser desplegada a **Streamlit Cloud**.
 - Dues paraules en anglès («biscuits» i «pigs»): Piper i la veu en_GB-southern_english_female-medium, entrenada amb el corpus [OpenSLR 83](http://www.openslr.org/83/), llicència CC BY-SA 4.0.
 - Veu en català dels «Contes per llegir»: gravada amb Piper i la veu «Ona» (ca_ES-upc_ona-medium), entrenada amb el corpus [UPC Festcat](https://collectivat.cat/asr#upc-festcat-tts-corpora) (Universitat Politècnica de Catalunya), llicència CC BY-SA 3.0 ES. Els MP3 de `web/juego/veu_ca/` es comparteixen amb la mateixa llicència. Es grava amb `eines/grava_veu.py <model> ca`.
 
+- Lletres del joc: [Andika](https://software.sil.org/andika/) (SIL International) i [Lilita One](https://fonts.google.com/specimen/Lilita+One) (Juan Montoreano), llicència SIL Open Font License 1.1 (`web/juego/lletres/`).
+
+## 📱 Sense servidor
+La carpeta `web/juego/` és el joc sencer: oberta directament (`index.html`), arrenca sense Streamlit, no demana res a internet i desa el nivell i els rècords al dispositiu (`am_progres`). Només el Kahoot en grup necessita la web. És la base per a l'app d'iOS i Android.
+
 ## 🔒 Privacitat
 L'app no demana cap nom. Cada mòbil o tauleta té un número a l'atzar (guardat al navegador, `am_dispositiu`) i al servidor només hi van aquest número, els punts i els dies jugats.
 

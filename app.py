@@ -3354,6 +3354,9 @@ with st.container(key="amagat_dispositiu"):
     st.markdown("<style>.st-key-amagat_dispositiu{display:none !important;}</style>", unsafe_allow_html=True)
     st.text_input("dispositiu", key="dispositiu", on_change=on_dispositiu, label_visibility="collapsed")
     components.html(dispositiu_html(), height=0)
+if st.query_params.get("grup") == "1":          # des de l'app sense servidor: directe al Kahoot en grup
+    del st.query_params["grup"]
+    start_block("Concurs")
 cg_entra_per_url()          # si s'ha obert amb el QR d'una sala (?sala=<PIN>), hi entra sola
 # ======================================================== CARA NOVA (prova, 23 nov 2026)
 # HTML + JS propi a pantalla completa (web/juego), dins la mateixa adreca. De moment nomes amb

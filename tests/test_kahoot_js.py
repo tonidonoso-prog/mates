@@ -44,6 +44,7 @@ for tema, quantes in (("rellotge", (12, 24, 48)),) if "llistes" in PARTS else ()
 
 # ---- les llistes: el fitxer al dia, les mateixes preguntes a cada nivell, amb la mateixa freqüència, i cap enganyosa que no toqui
 assert exporta_kahoot.SORTIDA.read_text(encoding="utf-8") == exporta_kahoot.text(), "torna a passar eines/exporta_kahoot.py"
+assert exporta_kahoot.PORTADA.read_text(encoding="utf-8") == exporta_kahoot.text_portada(), "torna a passar eines/exporta_kahoot.py"
 d = exporta_kahoot.dades(); llistes = [t for t in d if "|" not in t and any(t == x for x, _, _ in ns["CT"].TEMES)]
 M = 5000
 JS2 = JS[:JS.index("const [tema, N]")] + """const N = +process.argv[2], out = {};

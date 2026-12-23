@@ -17,6 +17,7 @@ import sys
 
 ARREL = pathlib.Path(__file__).resolve().parent.parent
 SORTIDA = ARREL / "web" / "juego" / "kahoot_dades.js"
+PORTADA = ARREL / "web" / "juego" / "portada_dades.js"      # portada i llista de temes, per arrencar sense servidor
 sys.path.insert(0, str(ARREL)); sys.path.insert(0, str(ARREL / "eines"))
 
 
@@ -71,14 +72,29 @@ def codi(CT):
                             llocs.append([i, falses])
                 if llocs:
                     lletra[diff].append([w, cat, *llocs])
-    ajuda = next(ast.literal_eval(n.value) for n in ast.parse((ARREL / "app.py").read_text(encoding="utf-8")).body
-                 if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "AJUDA_CALCUL")
+    ajuda = literal("AJUDA_CALCUL")
     return {"temes": [[t, c] for t, _, c in CT.TEMES], "coses": CT._COSES, "problemes": CT._PROBLEMES, "problemes_x": CT._PROBLEMES_X,
             "abc": CT._PARAULES_ABC, "en_num": CT._EN_NUM, "en_desenes": list(CT._EN_DESENES.items()), "dies": CT._DIES, "mesos": CT._MESOS,
             "intrus": CT._INTRUS, "series_dib": CT._SERIES_DIB, "animals": [x for x in ns["DIBUIXOS"] if not x[0].startswith("data:")][:40],
             "calcul": [k for k in ns["CALCUL_ALL"] if k != "Piràmide"], "lletra": lletra,
             # joc de Càlcul mental i Repte
             "calcul_tots": ns["CALCUL_ALL"], "calcul_noms": {k: l.capitalize() for l, k in ns["CALCUL_KINDS"]}, "ajuda": ajuda}
+
+
+def literal(nom):          # constants d'app.py que són més avall del que carrega generador()
+    return next(ast.literal_eval(n.value) for n in ast.parse((ARREL / "app.py").read_text(encoding="utf-8")).body
+                if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == nom)
+
+
+def text_portada():          # el mateix que nova_cara() d'app.py envia al joc
+    import concurs_temes as CT
+    from kahoot_textos import generador
+    ns = generador(); imgs, fins = literal("IMG_BLOC"), ns["NOU_FINS"]
+    p = {"blocs": [{"id": b, "nom": nom, "desc": desc, "img": imgs[b], "nou_fins": str(fins.get(b, ""))} for _, nom, b, desc in ns["BLOCKS"] + literal("BLOCS_NOUS")],
+         "calcul_tipus": [[k, l.capitalize()] for l, k in ns["CALCUL_KINDS"]],
+         "categories": [{"id": c, "nom": nom.split(" ", 1)[1], "img": f"cat_{c}", "temes": [{"id": t, "nom": l} for t, l in CT.temes_de(c)]} for c, nom in CT.CATEGORIES],
+         "nivells": [d for d, _ in ns["DIFFS"]], "n_preguntes": ns["CONCURS_N"], "segons": ns["CONCURS_SEGONS"]}
+    return "/* Generat per eines/exporta_kahoot.py a partir d'app.py i concurs_temes.py. No l'editis a mà. */\nwindow.PD = " + json.dumps(p, ensure_ascii=False, indent=1) + ";\n"
 
 
 def text():
@@ -89,7 +105,8 @@ def text():
 if __name__ == "__main__":
     t = text()
     if "comprova" in sys.argv:
+        assert PORTADA.exists() and PORTADA.read_text(encoding="utf-8") == text_portada(), "portada_dades.js no està al dia: python3 eines/exporta_kahoot.py"
         assert SORTIDA.exists() and SORTIDA.read_text(encoding="utf-8") == t, "kahoot_dades.js no està al dia: python3 eines/exporta_kahoot.py"
     else:
-        SORTIDA.write_text(t, encoding="utf-8")
+        SORTIDA.write_text(t, encoding="utf-8"); PORTADA.write_text(text_portada(), encoding="utf-8")
     print("kahoot_dades.js:", sum(1 for v in dades() if "|" not in v), "llistes,", len(t.encode()) // 1024, "KB")

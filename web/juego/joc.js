@@ -19,13 +19,33 @@
   let lotDemanat = null;
 
   // ---------------------------------------------------------------- protocol de Streamlit
+  // SOL: el joc s'ha obert directament (com a app, o amb la seva pròpia adreça), sense Streamlit al voltant. La portada i els temes surten
+  // de portada_dades.js i el nivell i els rècords es desen en aquest dispositiu. Dins de Streamlit, tot com sempre.
+  const SOL = window.parent === window, CLAU_PR = "am_progres", WEB = "https://aventura-matematica.streamlit.app/";
+  function argsSol() {
+    const D = window.PD, d = new Date(), avui = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
+    let pr = null; try { pr = JSON.parse(localStorage.getItem(CLAU_PR) || "null"); } catch (e) { /* mode privat */ }
+    pr = pr && typeof pr === "object" ? pr : {};
+    const blocs = D.blocs.map((b) => Object.assign({}, b, { nou: !!b.nou_fins && avui <= b.nou_fins }));
+    const records = {}; for (const [k, v] of Object.entries(pr.records && typeof pr.records === "object" ? pr.records : {})) if (Number.isFinite(v)) records[k] = v;
+    // el KAHOOT el primer, després els nous i després la resta (com blocs_ordenats() d'app.py)
+    return Object.assign({}, D, { blocs: [blocs.filter((b) => b.id === "Concurs"), blocs.filter((b) => b.id !== "Concurs" && b.nou), blocs.filter((b) => b.id !== "Concurs" && !b.nou)].flat(),
+      nivell: D.nivells.includes(pr.nivell) ? pr.nivell : D.nivells[0], records: records });
+  }
+  function fesSol(accio, x) {
+    if (accio === "final") { const k = x.tema + "|" + x.nivell; A.records[k] = Math.max(A.records[k] || 0, x.punts || 0); }
+    if (accio === "bloc") { location.href = WEB + "?grup=1"; return; }          // el Kahoot en grup necessita el servidor
+    if (accio === "final" || accio === "nivell") try { localStorage.setItem(CLAU_PR, JSON.stringify({ nivell: A.nivell, records: A.records })); } catch (e) { /* mode privat */ }
+  }
   function envia(tipus, dades) {
+    if (SOL) return;
     window.parent.postMessage(Object.assign({ isStreamlitMessage: true, apiVersion: 1, type: tipus }, dades || {}), "*");
   }
   // Cada accio porta un id i es torna a enviar fins que Python diu que l'ha feta (A.ack): si se n'envien
   // dues seguides, Streamlit nomes veu l'ultim valor i la primera es perdia (24 nov 2026).
   let perEnviar = [], programat = false, ultimEnviament = 0;
   function demana(accio, extra) {
+    if (SOL) return fesSol(accio, extra || {});
     perEnviar.push(Object.assign({ id: "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), accio: accio }, extra || {}));
     programa();
   }
@@ -272,7 +292,7 @@
       <h2 class="seccio">Tota la classe alhora</h2>
       <button class="targeta-grup" data-fa="grup">
         <img src="${img("festa")}" alt="">
-        <span><b>Kahoot en grup</b>Una pantalla gran per a tothom i cada nen o nena respon amb el seu mòbil o tauleta.</span>
+        <span><b>Kahoot en grup</b>${SOL && !navigator.onLine ? "Ara no hi ha connexió: per jugar en grup cal internet. " : ""}Una pantalla gran per a tothom i cada nen o nena respon amb el seu mòbil o tauleta.</span>
         <span class="fletxa" aria-hidden="true">›</span></button>`;
   }
 
@@ -2593,4 +2613,6 @@
     };
     setTimeout(seguent, vista === "final" ? 1200 : 0);
   }
+
+  if (SOL) { A = argsSol(); pinta(); }
 })();

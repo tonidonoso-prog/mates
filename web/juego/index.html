@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aventura Matemàtica</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Lilita+One&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lletres/lletres.css">
 <link rel="stylesheet" href="estil.css">
+<script>
+  // Windows no té emojis de bandera: només allà es demana la font de Google. La resta de dispositius no surten del joc.
+  if (/Windows/.test(navigator.userAgent)) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap"; document.head.appendChild(l); }
+</script>
 </head>
 <body>
   <div class="cel" aria-hidden="true"><span class="nuvol n1"></span><span class="nuvol n2"></span><span class="nuvol n3"></span></div>
@@ -25,6 +27,7 @@
   <script src="veu_kahoot.js"></script>
   <script src="kahoot_dades.js"></script>
   <script src="kahoot_preguntes.js"></script>
+  <script src="portada_dades.js"></script>
   <script src="joc.js"></script>
 </body>
 </html>
