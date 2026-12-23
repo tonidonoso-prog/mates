@@ -7,11 +7,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: app-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   android:
+    concurrency: { group: "app-android-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -46,6 +44,7 @@ jobs:
         if: always()
         with: { name: captures-android, path: captures/ }
   ios:
+    concurrency: { group: "app-ios-${{ github.ref }}", cancel-in-progress: false }
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
