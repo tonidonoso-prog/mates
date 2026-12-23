@@ -44,8 +44,11 @@ jobs:
         if: always()
         with: { name: captures-android, path: captures/ }
   ios:
-    concurrency: { group: "app-ios-${{ github.ref }}", cancel-in-progress: false }
-    runs-on: macos-latest
+    concurrency: { group: "app-ios-${{ matrix.mac }}-${{ github.ref }}", cancel-in-progress: false }
+    strategy:
+      fail-fast: false
+      matrix: { mac: [macos-latest, macos-15-intel] }          # dues cues: el 23-des-2026 GitHub no tenia cap Mac arm64 lliure
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +57,7 @@ jobs:
       - run: npm ci && npx cap sync ios
         working-directory: mobil
       - run: |
-          xcodebuild -version
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
           xcodebuild -project mobil/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet build
           du -sh dd/Build/Products/Debug-iphonesimulator/App.app
       - name: Simuladors
@@ -71,4 +74,4 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: captures-ios, path: captures/ }
+        with: { name: "captures-ios-${{ matrix.mac }}", path: captures/ }
