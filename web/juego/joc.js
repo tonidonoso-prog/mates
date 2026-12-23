@@ -642,6 +642,7 @@
     mostraPregunta();
   }
 
+  const motLlarg = (t) => Math.max(...String(t).split(/[\s-]+/).map((m) => m.length));
   function mostraPregunta() {
     const q = P.preguntes[P.idx];
     P.t0 = performance.now(); P.respost = false;
@@ -662,7 +663,7 @@
         </div>
         <p class="avis" id="avis"></p>
         <div class="respostes">${q.opcions.map((o, i) =>
-          `<button class="resposta" style="--c:${RESP[i][1]}" data-fa="resposta" data-arg="${i}"><span class="forma" aria-hidden="true">${RESP[i][0]}</span>${esc(o)}</button>`).join("")}</div>
+          `<button class="resposta${motLlarg(o) > 9 ? " mot-llarg" : ""}" style="--c:${RESP[i][1]};--n:${motLlarg(o)}" data-fa="resposta" data-arg="${i}"><span class="forma" aria-hidden="true">${RESP[i][0]}</span>${esc(o)}</button>`).join("")}</div>
         <div class="sortida"><button class="boto-sortir" data-fa="sortir">🚪 Sortir de la partida</button></div>
       </section>`;
     adalt();

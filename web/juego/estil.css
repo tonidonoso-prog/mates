@@ -155,6 +155,9 @@ img { user-select: none; -webkit-user-drag: none; }
   font-family: var(--titol); font-size: clamp(1.15rem, 4.8vw, 1.7rem); line-height: 1.1; box-shadow: var(--gruix), var(--ombra);
   display: flex; align-items: center; justify-content: center; gap: 8px; text-shadow: 0 2px 0 rgba(40, 20, 70, .25); }
 .resposta .forma { font-size: .9em; opacity: .9; }
+/* una paraula molt llarga («L'EIXUGAPARABRISES»): la lletra s'ajusta a l'ample del botó i la forma va al racó. --n = lletres de la paraula */
+.resposta.mot-llarg { font-size: min(clamp(1.15rem, 4.8vw, 1.7rem), calc((50vw - 38px) / (var(--n) * .66))); padding-left: 6px; padding-right: 6px; }
+.resposta.mot-llarg .forma { position: absolute; left: 14px; top: 13px; font-size: .85rem; }
 .resposta.apagada { filter: saturate(.25) brightness(1.05); opacity: .55; }
 .resposta.bona { outline: 6px solid var(--blanc); animation: bona 700ms cubic-bezier(.3, 1.6, .5, 1); }
 .resposta.malament { animation: no 420ms; }

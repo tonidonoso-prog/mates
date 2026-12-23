@@ -1,4 +1,5 @@
 /* Preguntes del KAHOOT fetes al mateix mòbil (23 des 2026), sense esperar el servidor: primer pas per a l'app d'iOS i Android.
+   Les llistes (kahoot_dades.js) surten de Python amb eines/exporta_kahoot.py; els temes amb codi propi s'escriuen aquí.
    Els temes que són aquí no els demana joc.js a Python; la resta, com sempre. Cada tema ha de donar les MATEIXES preguntes que el seu
    generador de concurs_temes.py / app.py, que el Kahoot en grup i les barreges encara fan servir: ho comprova tests/test_kahoot_js.py. */
 (function (arrel) {
@@ -53,6 +54,23 @@
 
   const TEMES = { rellotge: rellotge };
 
+  // ---------------------------------------------------------------- les llistes (kahoot_dades.js)
+  const NIVELL = { "Fàcil": 0, "Normal": 1, "Difícil": 2 }, un = (v) => v[enter(0, v.length - 1)];
+  function delNivell(items, nivell) { const t = items.filter((x) => x[0] <= (NIVELL[nivell] || 0)); return t.length >= 12 ? t : items; }
+  function deLlista(d, nivell) {
+    if (d[0] === "m") return deLlista(arrel.KD[atzar() < d[3] ? d[2] : d[1]], nivell);
+    if (d[0] === "b") { const [, emoji, text, bona, ...falses] = un(delNivell(d[1], nivell)); return q(text, bona, barreja(falses), emoji); }
+    if (d[0] === "t") { const [, emoji, text, bona] = un(delNivell(d[2], nivell)); return q(text, bona, barreja(d[1].filter((v) => v !== bona)), emoji); }
+    const g = un(d[1].filter((x) => x[0]));                                             // "g": la bona d'un grup, les altres de fora
+    return q(g[0], un(g[1]), barreja([].concat(...d[1].filter((x) => x !== g).map((x) => x[1]))), "");
+  }
+  const propi = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  const te = (tema) => propi(TEMES, tema) || (!tema.includes("|") && propi(arrel.KD, tema));
+  function pregunta(tema, nivell) {
+    for (let i = 0; i < 20; i++) { const p = propi(TEMES, tema) ? TEMES[tema](nivell) : deLlista(arrel.KD[tema], nivell); if (p) return p; }
+    return null;
+  }
+
   // ---------------------------------------------------------------- una partida
   // Què s'ha preguntat ja, només en aquest dispositiu (abans era a la memòria del servidor i es perdia en reiniciar-se): text curt, cap nom.
   const CLAU = "am_kahoot";
@@ -64,7 +82,7 @@
     const mem = llegeix(), on = tema + "|" + nivell, vistes = new Set(Array.isArray(mem[on]) ? mem[on] : []);
     const noves = [], repes = [], ara = new Set();
     for (let i = 0; i < n * 40 && noves.length < n; i++) {
-      const p = TEMES[tema](nivell); if (!p) continue;
+      const p = pregunta(tema, nivell); if (!p) continue;
       const c = clau(p); if (ara.has(c)) continue;
       ara.add(c); (vistes.has(c) ? repes : noves).push(p);
     }
@@ -75,5 +93,5 @@
     try { localStorage.setItem(CLAU, JSON.stringify(mem)); } catch (e) { /* mode privat: no es desa */ }
     return tria;
   }
-  arrel.KP = { te: (tema) => Object.prototype.hasOwnProperty.call(TEMES, tema), pregunta: (tema, nivell) => TEMES[tema](nivell), partida: partida, atzar: (f) => { atzar = f; } };
+  arrel.KP = { te: te, pregunta: pregunta, partida: partida, atzar: (f) => { atzar = f; } };
 })(typeof window === "object" ? window : globalThis);
