@@ -18,7 +18,8 @@ LLEGEIX = """() => { const i = document.querySelector('.rellotge-dib'), s = atob
 with sync_playwright() as p:
     for motor, nivell in (("webkit", "Difícil"), ("chromium", "Fàcil")):
         nav = getattr(p, motor).launch(); ctx = nav.new_context(viewport={"width": 390, "height": 844}, has_touch=True); pg = ctx.new_page()
-        errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        errs = []; # sense xarxa, les peticions pròpies de Streamlit fallen («Load failed»); el joc no en fa cap (ni fetch ni XHR)
+        pg.on("pageerror", lambda e: errs.append(str(e)) if "Load failed" not in str(e) and "Failed to fetch" not in str(e) else None)
         pg.goto(URL); f = pg.wait_for_selector("iframe[title='app.aventura']", timeout=120000).content_frame(); f.locator(".gominola").first.wait_for(timeout=60000); pg.wait_for_timeout(3000)
         obre_bloc(f, "Concurs").click(); f.locator("button[data-fa='cat'][data-arg='temps']").click()
         f.locator(f"button[data-fa='nivell'][data-arg='{nivell}']").first.click(); pg.wait_for_timeout(2000)
