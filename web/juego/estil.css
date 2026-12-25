@@ -790,6 +790,41 @@ button.rb-ordre::after { content: ""; position: absolute; inset: -4px; }      /*
 .llico-cap .nav.so { width: 44px; height: 44px; }
 .navegacio .nav.inici:has(+ .nav.so:last-child) { margin-right: auto; }
 .peu-app { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 26px 0 30px; } .peu-app .boto-familia { margin: 0; min-height: 50px; }
+/* app: «Avui» i qui juga, a dalt de la portada */
+.dalt-app { display: flex; justify-content: center; gap: 12px; }
+.avui { flex: 1; max-width: 620px; min-height: 70px; display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px 18px 14px 10px; border-radius: 26px; background: var(--gira-sol); color: var(--tinta); box-shadow: var(--gruix), var(--ombra); line-height: 1.25; }
+.avui img { width: 54px; height: 54px; flex: none; } .avui b { display: block; font-family: var(--titol); font-weight: 400; font-size: 1.5rem; line-height: 1.1; }
+.qui-soc { flex: none; width: 74px; border-radius: 26px; background: var(--blanc); box-shadow: var(--ombra); padding: 6px; display: grid; place-items: center; } .qui-soc img { width: 56px; height: 56px; }
+.avui-que { margin: -8px 0 10px; text-align: center; font-weight: 700; color: var(--tinta-suau); }
+.app .avui-que ~ .partida .avis, .app .avui-que ~ .exercici .avis { margin: 0; min-height: 1.7rem; }
+.avui span { text-wrap: balance; }
+@media (max-height: 620px) {
+  .avui-que { display: none; } .app .avui-que ~ .partida { gap: 6px; } .app .avui-que ~ .partida .pregunta { padding: 10px 12px 12px; } .app .avui-que ~ .partida .dibuix { font-size: 2.6rem; }
+  .app .llico-cap:has(+ .avui-que) { margin-bottom: 8px; } .app .avui-que ~ .partida .avis { font-size: 1.3rem; min-height: 1.5rem; }
+  .app .avui-que ~ .partida .enunciat { font-size: 1.2rem; line-height: 1.2; } .app .avui-que ~ .partida .escolta { margin-top: 6px; padding: 6px 14px; min-height: 44px; } .app .avui-que ~ .partida .escolta img { width: 26px; height: 26px; }
+  .app .avui-que ~ .partida .respostes { gap: 8px; }
+  .app .avui-que ~ .partida .resposta { min-height: 66px; } .app .avui-que ~ .exercici { gap: 6px; } .app .avui-que ~ .exercici .tecla { min-height: 58px; }
+}
+@media (max-height: 540px) {
+  .app .llico-cap:has(+ .avui-que) { margin-bottom: 4px; } .app .avui-que ~ .partida { gap: 4px; } .app .avui-que ~ .partida .pregunta { padding: 7px 10px 8px; }
+  .app .avui-que ~ .partida .dibuix { font-size: 2.2rem; margin-bottom: 2px; } .app .avui-que ~ .partida .respostes { gap: 6px; } .app .avui-que ~ .partida .resposta { min-height: 60px; line-height: 1.08; padding-top: 6px; padding-bottom: 12px; }
+}
+/* «Avui», mates amb piràmide o consigna llarga: el teclat sencer a la vista */
+@media (max-height: 700px) {
+  .app .avui-que ~ .exercici .mates-pregunta:has(.piramide, .consigna) { padding: 8px 12px; } .app .avui-que ~ .exercici .consigna { font-size: 1.02rem; line-height: 1.2; margin-bottom: 4px; }
+  .app .avui-que ~ .exercici .brick { height: 40px; } .app .avui-que ~ .exercici :is(.pyr, .pyr-row) { gap: 5px; } .app .avui-que ~ .exercici:has(.piramide, .consigna) .tecla { min-height: 56px; }
+}
+@media (max-height: 620px) {
+  .app .avui-que ~ .exercici .brick { height: 34px; } .app .avui-que ~ .exercici:has(.piramide, .consigna) .tecla { min-height: 46px; padding-block: 0 4px; font-size: 1.6rem; } .app .avui-que ~ .exercici:has(.piramide, .consigna) .teclat { gap: 6px; }
+  .app .avui-que ~ .exercici:has(.piramide, .consigna) .avis { font-size: 1.2rem; min-height: 1.5rem; }
+}
+.qui { text-align: center; padding-top: 12px; } .qui h1 { font-family: var(--titol); font-weight: 400; font-size: clamp(1.7rem, 7vw, 2.6rem); line-height: 1.15; margin: 0 0 14px; text-wrap: balance; }
+.animals { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 620px; margin: 18px auto 30px; }
+.animal { width: calc(50% - 7px); max-width: 190px; display: grid; justify-items: center; gap: 6px; padding: 16px 8px 18px; border-radius: 30px; background: var(--blanc); box-shadow: var(--ombra); font-family: var(--titol); font-size: 1.25rem; }
+.animal img { width: 96px; height: 96px; }
+.germans { margin-bottom: 14px !important; } .germans li { display: flex; align-items: center; gap: 10px; min-height: 56px; border-bottom: 2px solid #EEE8FA; } .germans img { width: 40px; height: 40px; } .germans span { color: var(--tinta-suau); }
+.germans button { margin-left: auto; min-height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; color: #B3261E; }
+.de-qui { display: flex; align-items: center; gap: 10px; } .de-qui img { width: 44px; height: 44px; }
 #globus { position: fixed; z-index: 12; top: calc(env(safe-area-inset-top) + 10px); left: 50%; width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 12px; box-sizing: border-box;
   background: var(--tinta); color: var(--blanc); font-family: var(--titol); font-size: 1.15rem; padding: 12px 20px; border-radius: 22px; box-shadow: var(--ombra);
   transform: translate(-50%, -160%); visibility: hidden; transition: transform 220ms ease-out, visibility 0s 220ms; pointer-events: none; }
@@ -828,3 +863,7 @@ button.rb-ordre::after { content: ""; position: absolute; inset: -4px; }      /*
 }
 @media (min-width: 700px) and (min-height: 940px) and (orientation: portrait) { .app .rb-fletxa small { font-size: .7rem; } }
 @media (min-width: 900px) and (min-height: 700px) and (orientation: landscape) { .app .tecla { min-height: 54px; font-size: 1.8rem; } .app .exercici, .app .teclat { gap: 7px; } }
+/* tauleta de costat: amb «Avui» a dalt, els 16 jocs continuen cabent sense baixar */
+@media (min-width: 900px) and (min-height: 700px) and (max-height: 939px) {
+  .app .graella { gap: 34px 14px; padding-top: 28px; } .app .graella .gominola { min-height: 128px; } .app .graella .gominola img { width: 80px; height: 80px; top: -34px; }
+}

@@ -247,9 +247,9 @@
 
   // ---------------------------------------------------------------- una partida
   // Què s'ha preguntat ja, només en aquest dispositiu (abans era a la memòria del servidor i es perdia en reiniciar-se): text curt, cap nom.
-  const CLAU = "am_kahoot";
+  const CLAU = "am_kahoot", desa = () => CLAU + (arrel.AM_QUI || "");          // AM_QUI: a l'app, quin germà juga (joc.js)
   const clau = (p) => arrel.VK.empremta(p.text + p.emoji + p.opcions[p.correcta]);
-  function llegeix() { try { const v = JSON.parse(localStorage.getItem(CLAU) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
+  function llegeix() { try { const v = JSON.parse(localStorage.getItem(desa()) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
 
   // n preguntes diferents: primer les no vistes; si no n'hi ha prou, s'omple amb vistes i es torna a començar la llista
   function partida(tema, nivell, n) {
@@ -264,7 +264,7 @@
     if (claus.some((c) => vistes.has(c))) vistes.clear();
     claus.forEach((c) => vistes.add(c));
     mem[on] = [...vistes].slice(-400);
-    try { localStorage.setItem(CLAU, JSON.stringify(mem)); } catch (e) { /* mode privat: no es desa */ }
+    try { localStorage.setItem(desa(), JSON.stringify(mem)); } catch (e) { /* mode privat: no es desa */ }
     return tria;
   }
   // ---------------------------------------------------------------- Mates, Càlcul mental i Repte (joc.js): abans, l'acció «lot» d'app.py

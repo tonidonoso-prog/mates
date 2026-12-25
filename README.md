@@ -53,7 +53,9 @@ python3 eines/icones_app.py                 # torna a dibuixar la icona i la pan
 Només a l'app (`APP` a `joc.js`; la web no canvia):
 - **Nivell per joc i per operació**, que s'ajusta sol: `REGLA` diu quantes de bones seguides fan pujar i quantes de dolentes fan baixar. Es pot treure a «Per a les famílies».
 - **Com va**: últims 7 dies, què li surt bé (8 respostes o més, 85 % bé) i què li costa (5 o més, 60 % o menys). Es guarda a l'aparell (`am_app`), sense noms.
-- **Botó del so**, que treu les veus i els efectes.
+- **Botó del so**, que treu les veus i els efectes (de tot l'aparell).
+- **Avui**: uns 5 minuts de tot una mica, a dalt de la portada: operacions, paraules i preguntes que ha fallat, un tema nou (o que fa més de 4 setmanes que no toca) i frases per llegir. Passats 5 minuts no comença cap més bloc.
+- **Germans**: fins a 6 nens o nenes al mateix aparell. Cadascú tria un animal (cap nom) i té les seves dades: les del primer, a les claus de sempre; les dels altres, amb un sufix (`am_app@2`). `am_qui` diu qui juga. S'afegeixen i es treuen a «Per a les famílies».
 
 Els textos i les imatges per a les botigues són a `mobil/botigues/`.
 

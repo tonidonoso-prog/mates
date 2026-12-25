@@ -18,6 +18,8 @@ La majoria de jocs tenen tres nivells, Fàcil, Normal i Difícil, que s'ajusten 
 
 A la pantalla «Per a les famílies» hi ha què ha practicat els últims 7 dies, i què li surt bé i què li costa les últimes 4 setmanes. Les preguntes i els contes es poden escoltar.
 
+Amb el botó «Avui», uns 5 minuts de tot una mica: el que li ha costat i una cosa nova. I si hi juguen germans a la mateixa tauleta, cadascú tria un animal i té el seu progrés.
+
 Funciona sense internet. No hi ha anuncis, ni compres, ni comptes, i no recull cap dada.
 
 **Categoria:** Educació · **Edat:** 6-8 (App Store, categoria Nens; Google Play, 6-8)

@@ -25,9 +25,30 @@
   // APP: el mateix joc instal·lat (Capacitor, mobil/). No surt mai de l'app (normes d'apps infantils): sense Kahoot en grup, que és a la web (i el concurs no es diu «Kahoot», que és una marca registrada), ni
   // micròfon, i amb la pantalla de privacitat i crèdits. ?app=1 = provar-ho al navegador.
   const APP = SOL && (!!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /[?&]app=1\b/.test(location.search));
+  // GERMANS (25 des 2026): qui juga en aquest aparell. Cadascú tria un animal (cap nom) i té les seves dades: les del primer es desen com sempre
+  // i les dels altres amb un sufix (am_mates@2). am_qui: {mut, ara: "@2", qui: [{k: "", a: "guineu"}, {k: "@2", a: "gos"}]}. Buit = només n'hi ha un.
+  const CLAU_QUI = "am_qui", SEUES = ["am_app", CLAU_PR, "am_kahoot", "am_mates", "am_angles", "am_llegir"], MAX_QUI = 6;
+  const ANIMALS = { guineu: "la guineu", gos: "el gos", gat: "el gat", conill: "el conill", lleo: "el lleó", tigre: "el tigre", os: "l'os", panda: "el panda", coala: "el coala", granota: "la granota", mico: "el mico", pingui: "el pingüí" };
+  let QUI = null;
+  function quiCarrega() {
+    if (QUI) return QUI;
+    if (APP) try { QUI = JSON.parse(localStorage.getItem(CLAU_QUI) || "null"); } catch (e) { QUI = null; }
+    if (!QUI || typeof QUI !== "object" || Array.isArray(QUI)) QUI = {};
+    const vist = new Set();
+    QUI.qui = (Array.isArray(QUI.qui) ? QUI.qui : []).filter((x) => x && typeof x.k === "string" && /^(@\d+)?$/.test(x.k) && ANIMALS[x.a] && !vist.has(x.k) && vist.add(x.k)).slice(0, MAX_QUI);
+    QUI.mut = QUI.mut === true;
+    if (!QUI.qui.some((x) => x.k === QUI.ara)) QUI.ara = QUI.qui.length ? QUI.qui[0].k : "";
+    window.AM_QUI = QUI.ara;                          // kahoot_preguntes.js també desa què ha preguntat
+    return QUI;
+  }
+  function quiDesa() { try { localStorage.setItem(CLAU_QUI, JSON.stringify(QUI)); } catch (e) { /* mode privat */ } }
+  const clauQui = (clau) => clau + quiCarrega().ara;
+  const quiEs = () => { const q = quiCarrega(); return q.qui.length > 1 ? q.qui.find((x) => x.k === q.ara) : null; };       // null si només n'hi ha un
+  const nomAnimal = (a) => { const n = ANIMALS[a].replace(/^(el|la) |^l'/, ""); return n[0].toUpperCase() + n.slice(1); };
+  const deAnimal = (a) => ("de " + ANIMALS[a]).replace(/^de el /, "del ");
   function argsSol() {
     const D = window.PD, d = new Date(), avui = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
-    let pr = null; try { pr = JSON.parse(localStorage.getItem(CLAU_PR) || "null"); } catch (e) { /* mode privat */ }
+    let pr = null; try { pr = JSON.parse(localStorage.getItem(clauQui(CLAU_PR)) || "null"); } catch (e) { /* mode privat */ }
     pr = pr && typeof pr === "object" ? pr : {};
     const blocs = D.blocs.map((b) => Object.assign({}, b, APP && b.id === "Concurs" ? { nom: "CONCURS", desc: "Preguntes de tot, contra el rellotge" } : {}, { nou: !!b.nou_fins && avui <= b.nou_fins }));
     const records = {}; for (const [k, v] of Object.entries(pr.records && typeof pr.records === "object" ? pr.records : {})) if (Number.isFinite(v)) records[k] = v;
@@ -39,7 +60,7 @@
     if (accio === "final") { const k = x.tema + "|" + x.nivell; A.records[k] = Math.max(A.records[k] || 0, x.punts || 0); }
     if (accio === "bloc" && APP) return;
     if (accio === "bloc") { location.href = WEB + "?grup=1"; return; }          // el Kahoot en grup necessita el servidor
-    if (accio === "final" || accio === "nivell") try { localStorage.setItem(CLAU_PR, JSON.stringify({ nivell: A.nivell, records: A.records })); } catch (e) { /* mode privat */ }
+    if (accio === "final" || accio === "nivell") try { localStorage.setItem(clauQui(CLAU_PR), JSON.stringify({ nivell: A.nivell, records: A.records })); } catch (e) { /* mode privat */ }
   }
   function envia(tipus, dades) {
     if (SOL) return;
@@ -128,24 +149,28 @@
 
   // ---------------------------------------------------------------- NOMÉS A L'APP: nivell de cada joc, què ha practicat i so (25 des 2026)
   // Cada joc (i cada operació) té el seu nivell: puja sol quan n'encerta unes quantes seguides a la primera i baixa si s'hi encalla.
-  // Tot es queda en aquest aparell (am_app), sense noms: {auto, mut, nv: {joc: {n, r, x}}, dies: {data: {joc: [bé, total]}}, hab: {habilitat: {r: "1101", d: data}}}.
+  // Tot es queda en aquest aparell (am_app), sense noms: {auto, nv: {joc: {n, r, x}}, dies: {data: {joc: [bé, total]}}, hab: {habilitat: {r: "1101", d: data}},
+  // i per a «Avui»: fq: preguntes del concurs que ha fallat, nous: temes que ja hi han sortit, mots: paraules en anglès que hi ha après, avui: l'últim dia que l'ha fet}. El so és de tot l'aparell (am_qui).
   const CLAU_AP = "am_app";
   // [quantes de bones seguides per pujar, quantes de dolentes entre les 5 últimes per baixar]
   const REGLA = { Mates: [6, 3], Calcul: [6, 3], Repte: [1, 1], Recta: [4, 3], Concurs: [2, 2], Robot: [4, 2], Sudoku: [3, 2], Memory: [2, 2], Penjat: [4, 3], Sopa: [2, 2], Lectura: [2, 2], Golut: [4, 3] };
   let AP = null, clauN = null;                        // clauN: el joc que fa servir ara el nivell
   function apCarrega() {
     if (AP) return AP;
-    try { AP = JSON.parse(localStorage.getItem(CLAU_AP) || "null"); } catch (e) { AP = null; }
+    try { AP = JSON.parse(localStorage.getItem(clauQui(CLAU_AP)) || "null"); } catch (e) { AP = null; }
     const o = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
-    AP = o(AP); AP.auto = AP.auto !== false; AP.mut = AP.mut === true; AP.nv = o(AP.nv); AP.dies = o(AP.dies); AP.hab = o(AP.hab);
+    AP = o(AP); AP.auto = AP.auto !== false; AP.nv = o(AP.nv); AP.dies = o(AP.dies); AP.hab = o(AP.hab);
+    const ll = (v, val) => (Array.isArray(v) ? v : []).filter(val), text = (x) => typeof x === "string";
+    AP.nous = ll(AP.nous, text); AP.mots = ll(AP.mots, text); AP.fq = ll(AP.fq, (q) => q && text(q.text) && text(q.emoji) && text(q.tema) && Array.isArray(q.opcions) && q.opcions.length === 4 && q.opcions.every(text) && q.opcions[q.correcta] !== undefined);
     for (const k of Object.keys(AP.nv)) if (!AP.nv[k] || !Array.isArray(AP.nv[k].r) || A.nivells.indexOf(AP.nv[k].n) < 0) delete AP.nv[k];
     const t = new Date(); t.setDate(t.getDate() - 28); const fa28 = dia(t);          // el que fa més de 4 setmanes que no toca ja no diu com va
     for (const k of Object.keys(AP.hab)) if (!AP.hab[k] || !/^[01]{1,12}$/.test(AP.hab[k].r) || !(AP.hab[k].d >= fa28)) delete AP.hab[k];
     for (const [k, v] of Object.entries(AP.dies)) if (!v || typeof v !== "object" || !Object.values(v).every((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite))) delete AP.dies[k];
+    AP.fq = AP.fq.filter((q) => q.d >= fa28);
     Object.keys(AP.dies).sort().slice(0, -28).forEach((k) => delete AP.dies[k]);
     return AP;
   }
-  function apDesa() { try { localStorage.setItem(CLAU_AP, JSON.stringify(AP)); } catch (e) { /* mode privat */ } }
+  function apDesa() { try { localStorage.setItem(clauQui(CLAU_AP), JSON.stringify(AP)); } catch (e) { /* mode privat */ } }
   function posaNivell(clau) {
     if (!APP) return;
     clauN = clau; if (!clau) return;                  // «Repassa»: els exercicis ja estan triats, el nivell no hi compta
@@ -171,6 +196,7 @@
     if (!APP) return;
     const d = apCarrega(), avui = dia(new Date()), q = d.dies[avui] || (d.dies[avui] = {}), c = q[clau] || (q[clau] = [0, 0]);
     c[1] += 1; if (punt > 0) c[0] += 1;
+    if (V && V.viu) { V.n += 1; if (punt > 0) V.be += 1; }
     (habs || []).forEach((h) => { d.hab[h] = { r: ((d.hab[h] ? d.hab[h].r : "") + (punt > 0 ? 1 : 0)).slice(-12), d: avui }; });
     apDesa(); if (!senseNivell) ajusta(clau, punt);
   }
@@ -178,7 +204,7 @@
     Repartir: "Repartir en parts iguals", Desenes: "Comptar desenes", "Què falta": "Multiplicacions: el nombre que falta", "Suma de 3": "Sumes de tres nombres", Problemes: "Problemes" };
   function habilitats(p) {
     const m = /^(\d+) ([+\-x]) (\d+)$/.exec(p[0]);
-    if (!m) return NOM_CALCUL[p[3]] && M.op !== REPASSA ? [`${NOM_CALCUL[p[3]]} (nivell ${A.nivell})`] : [];
+    if (!m) return NOM_CALCUL[p[3]] && M.op !== REPASSA && !M.avui ? [`${NOM_CALCUL[p[3]]} (nivell ${A.nivell})`] : [];
     const a = +m[1], b = +m[3];
     if (m[2] === "x") return a <= 10 && b <= 10 ? [...new Set([a, b])].map((x) => `Taula del ${x}`) : ["Multiplicacions de dues xifres"];
     if (m[2] === "-") return [a <= 18 && b < 10 ? "Restes fins a 18" : a < 100 ? "Restes de dues xifres" : "Restes de tres xifres"];
@@ -199,18 +225,18 @@
   }
 
   // So: treu les veus i els efectes. Les veus gravades continuen «sonant» en silenci, perquè les paraules s'il·luminin igual.
-  const mut = () => APP && apCarrega().mut;
+  const mut = () => APP && quiCarrega().mut;
   const dibuixSo = () => `<span aria-hidden="true">${mut() ? "🔇" : "🔊"}</span>`;
   const botoSo = () => APP ? `<button class="nav so" data-fa="app_so" aria-label="${mut() ? "Posa el so" : "Treu el so"}">${dibuixSo()}</button>` : "";
   function canviaSo() {
-    const d = apCarrega(); d.mut = !d.mut; apDesa();
+    const d = quiCarrega(); d.mut = !d.mut; quiDesa();
     if (AUDIO) AUDIO.muted = d.mut; if (d.mut && window.speechSynthesis) speechSynthesis.cancel();
     const g = document.getElementById("globus"); if (g) g.classList.remove("hi");
     document.querySelectorAll(".nav.so").forEach((b) => { b.innerHTML = dibuixSo(); b.setAttribute("aria-label", d.mut ? "Posa el so" : "Treu el so"); });
     so("si");
   }
   // el que no serveix de res sense so: si el té tret, l'hi diem
-  const CAL_SO = new Set(["escolta", "ang_escolta", "ang_lent", "ang_jdiu", "ang_lentjoc", "ang_mot", "ang_llico", "ang_conte", "ang_joc", "ang_dialeg", "lg_escolta", "lg_mot", "jn_lc_escolta", "jn_ll_veu"]);
+  const CAL_SO = new Set(["escolta", "ang_escolta", "ang_lent", "ang_jdiu", "ang_lentjoc", "ang_mot", "ang_llico", "ang_conte", "ang_joc", "ang_dialeg", "lg_escolta", "lg_mot", "avui_escolta", "jn_lc_escolta", "jn_ll_veu"]);
 
   // aixafar i estirar a cada toc; l'acció arriba quan el bloc ja ha rebotat una mica
   document.addEventListener("pointerdown", (e) => { const b = e.target.closest("button"); if (b) b.classList.add("premut"); });
@@ -228,7 +254,7 @@
   // Doble toc: després de «Continua» o de respondre, la pantalla nova surt al mateix lloc i el 2n toc d'un doble clic
   // queia sobre un botó nou (saltava una pàgina o responia sense voler). Un 2n toc AL MATEIX LLOC en menys de 300 ms
   // s'ignora; un toc deliberat en un altre lloc (✕, altaveu…) sí que val.
-  const AVANCA = new Set(["ang_continua", "lg_continua", "ang_seg", "ang_comprova", "ang_op", "ang_resp", "lg_op", "resposta"]);
+  const AVANCA = new Set(["ang_continua", "lg_continua", "ang_seg", "ang_comprova", "ang_op", "ang_resp", "lg_op", "resposta", "avui_resp", "qui_animal"]);
   let darrer = null;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-fa]"); if (!b) return;
@@ -241,6 +267,7 @@
     if (fa.indexOf("ang_") === 0 && fa !== "ang_inici" && fa !== "ang_cami") { accio(fa, arg); return; }
     if (fa.indexOf("lg_") === 0) { accioLg(fa, arg); return; }          // la veu a iOS només surt dins del toc
     if (fa.indexOf("jn_") === 0) { accio(fa, arg); return; }           // canvis immediats, i la veu dins del toc
+    if (fa === "avui_resp" || fa === "avui_escolta") { accioAvui(fa, arg); return; }
     if (/^(rb|sd)_/.test(fa)) { accio(fa, arg); return; }               // el tauler es redibuixa ara: amb l'espera, ho feia amb el dit ja al toc següent i el toc es perdia
     setTimeout(() => accio(fa, arg), b.classList.contains("resposta") ? 0 : 170);
   });
@@ -286,7 +313,9 @@
     else if (fa === "sortir") { atura(); vista = cat ? "temes" : "categories"; pinta(); }
     else if (fa === "antic") demana("antic");
     else if (fa === "grup") demana("bloc", { bloc: "Concurs" });
-    else if (/^app_/.test(fa)) accioApp(fa);
+    else if (/^app_/.test(fa)) accioApp(fa, arg);
+    else if (/^avui/.test(fa)) accioAvui(fa, arg);
+    else if (/^qui_/.test(fa)) accioQui(fa, arg);
     else if (fa === "ang_inici") { vista = "inici"; pinta(); }
     else if (fa === "ang_cami" || fa === "ang_surt" || fa === "ang_contes") {
       callaEn();
@@ -366,7 +395,7 @@
     const blocs = A.blocs.map((b, i) =>
       `<button class="gominola${b.nou ? " nou" : ""}" style="--c:${COLORS[i % COLORS.length]}" data-fa="bloc" data-arg="${esc(b.id)}">
         <img src="${img(b.img)}" alt=""><span class="nom">${esc(b.nom)}</span><span class="desc">${esc(b.desc)}</span></button>`).join("");
-    $app.innerHTML = `<section class="graella" aria-label="Jocs">${blocs}</section>${APP ? '<div class="peu-app"><button class="boto-familia" data-fa="app_info">Per a les famílies</button>' + botoSo() + "</div>" : ""}`;
+    $app.innerHTML = `${APP ? daltApp() : ""}<section class="graella" aria-label="Jocs">${blocs}</section>${APP ? '<div class="peu-app"><button class="boto-familia" data-fa="app_info">Per a les famílies</button>' + botoSo() + "</div>" : ""}`;
   }
 
   function pintaCategories() {
@@ -417,13 +446,13 @@
   let MT = null;
   function mtCarrega() {
     if (MT) return MT;
-    try { MT = JSON.parse(localStorage.getItem(CLAU_MT) || "null"); } catch (e) { MT = null; }
+    try { MT = JSON.parse(localStorage.getItem(clauQui(CLAU_MT)) || "null"); } catch (e) { MT = null; }
     if (!MT || typeof MT !== "object") MT = {};
     for (const j of ["Mates", "Calcul"]) MT[j] = Array.isArray(MT[j]) ? MT[j].filter((x) => x && Array.isArray(x.p) && typeof x.p[0] === "string" && Number.isFinite(x.p[1])) : [];
     return MT;
   }
-  function mtDesa() { try { localStorage.setItem(CLAU_MT, JSON.stringify(MT)); } catch (e) { /* mode privat */ } }
-  const jocDe = (p) => M.joc !== "Repte" ? M.joc : (p[3] === "Càlcul" ? "Mates" : "Calcul");      // les del Repte, al seu joc
+  function mtDesa() { try { localStorage.setItem(clauQui(CLAU_MT), JSON.stringify(MT)); } catch (e) { /* mode privat */ } }
+  const jocDe = (p) => M.avui ? M.avui.get(p) : M.joc !== "Repte" ? M.joc : (p[3] === "Càlcul" ? "Mates" : "Calcul");      // les del Repte, al seu joc
   const mateixa = (a, b) => a[0] === b[0] && (a[2] || "") === (b[2] || "");                        // les piràmides tenen totes el mateix text
   function mtApunta(p, resultat) {          // resultat: "be" a la primera, "segon" al 2n intent, "no" si no l'ha sabut
     const d = mtCarrega(), ll = d[jocDe(p)], k = ll.findIndex((x) => mateixa(x.p, p));
@@ -461,6 +490,11 @@
     if (M && M.pendents.length) { demana("resultats", { respostes: M.pendents, repte: !!(M.repte && M.repte.i >= REPTE_LEN) }); M.pendents = []; }
   }
   function seguentMates() {
+    if (M.avui) {
+      M.actual = M.cua.shift() || null; M.escrit = ""; M.intents = 0;
+      if (M.actual) return pintaMates();
+      return fiBloc();
+    }
     if (M.repte && M.repte.i >= REPTE_LEN) return informeRepte();
     if (M.op === REPASSA) {
       const ll = mtCarrega()[M.joc], ultima = M.actual;
@@ -519,11 +553,11 @@
       `<button class="tecla${t === "ok" ? " ok" : t === "esborra" ? " esborra" : ""}" data-fa="tecla" data-arg="${t}"
         aria-label="${t === "ok" ? "Comprovar" : t === "esborra" ? "Esborrar" : t}">${t === "ok" ? "✓" : t === "esborra" ? "⌫" : t}</button>`).join("");
     $app.innerHTML = `
-      <nav class="navegacio">${botoInici("mates_inici")}${botoSo()}</nav>
+      ${M.avui ? capAvui(M.fets / (M.fets + M.cua.length + 1)) : `<nav class="navegacio">${botoInici("mates_inici")}${botoSo()}</nav>
       <div class="barra"><img class="mini" src="${img(J.img)}" alt=""><h1>${J.titol}</h1>
         <span class="xips"><span class="xip">⭐ ${M.punts}</span><span class="xip">🔥 ${M.ratxa}</span></span></div>
       ${APP && M.op === REPASSA ? "" : nivells()}
-      ${triaOps}${comptador}
+      ${triaOps}${comptador}`}
       <section class="exercici">
         <div class="pregunta mates-pregunta">${p && p[4] ? `<p class="consigna">${esc(p[4])}</p>` : ""}${p ? enunciatHtml(p) : "<p class='carregant'>Preparant…</p>"}</div>
         <p class="avis" id="avis"></p>
@@ -544,6 +578,7 @@
   }
 
   function apunta(be) {
+    if (M.avui) { M.fets += 1; return; }
     M.pendents.push(be);
     if (M.repte) {
       M.repte.i += 1; M.repte.ok += be ? 1 : 0;
@@ -582,7 +617,16 @@
     if (M.pendents.length >= 5 || (M.repte && M.repte.i >= REPTE_LEN)) enviaResultats();   // de cinc en cinc
   }
 
-  function practicaMates(punt) { practica(M.joc + (M.op ? "|" + M.op : ""), punt, habilitats(M.actual), !!M.repte); }
+  function practicaMates(punt) {
+    const p = M.actual;
+    if (M.avui) {                                      // la que no li ha sortit torna un cop més al final, i llavors ja no compta
+      if (M.repetides.has(p)) return;
+      if (punt < 0) { M.repetides.add(p); M.cua.push(p); }
+      const m = / ([+\-x]) /.exec(p[0]);
+      return practica(M.avui.get(p) === "Mates" && m ? "Mates|" + { "+": "Sumes", "-": "Restes", x: "Multiplicació" }[m[1]] : "Calcul|" + p[3], punt, habilitats(p), true);
+    }
+    practica(M.joc + (M.op ? "|" + M.op : ""), punt, habilitats(p), !!M.repte);
+  }
   function informeRepte() {
     const r = M.repte;
     const pct = Math.round(100 * r.ok / REPTE_LEN);
@@ -814,7 +858,7 @@
     const guanya = be ? Math.round(1000 * (1 - Math.min(t, P.segons) / (2 * P.segons))) : 0;
     P.punts += guanya; P.encerts += be ? 1 : 0;
     if (i !== null) P.respostes.push(be);             // el temps esgotat no resta
-    practica("Concurs", be ? 1 : 0, i === null ? [] : habilitatTema(q.tema || P.tema), true);
+    practica("Concurs", be ? 1 : 0, i === null ? [] : habilitatTema(q.tema || P.tema), true); apuntaPregunta(q, be);
     document.querySelectorAll(".resposta").forEach((b, k) => {
       b.disabled = true;
       if (k === q.correcta) b.classList.add("bona");
@@ -894,7 +938,7 @@
   const dia = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   function agCarrega() {
     if (AG) return AG;
-    try { AG = JSON.parse(localStorage.getItem(CLAU_ANG) || "null"); } catch (e) { AG = null; }
+    try { AG = JSON.parse(localStorage.getItem(clauQui(CLAU_ANG)) || "null"); } catch (e) { AG = null; }
     if (!AG || typeof AG !== "object") AG = {};
     AG.fet = AG.fet && typeof AG.fet === "object" ? AG.fet : {};
     AG.contes = AG.contes && typeof AG.contes === "object" ? AG.contes : {};
@@ -902,7 +946,7 @@
     AG.dies = Array.isArray(AG.dies) ? AG.dies.slice(-60) : [];
     return AG;
   }
-  function agDesa() { try { localStorage.setItem(CLAU_ANG, JSON.stringify(AG)); } catch (e) { /* mode privat: no es desa */ } }
+  function agDesa() { try { localStorage.setItem(clauQui(CLAU_ANG), JSON.stringify(AG)); } catch (e) { /* mode privat: no es desa */ } }
   function ratxaDies() {
     const s = new Set(agCarrega().dies), d = new Date();
     if (!s.has(dia(d))) d.setDate(d.getDate() - 1);
@@ -1118,6 +1162,7 @@
   function exercici(w, pool, tipus) {
     const pics = pool.filter((x) => x.p).length + (w.p ? 0 : 1);
     const poss = tipus ? [tipus] : (w.p ? (pics >= 3 ? ["escolta", "dibuix", "cat_en", "en_cat"] : ["dibuix", "cat_en", "en_cat"]) : ["cat_en", "en_cat", "en_cat"]);
+    if (mut() && poss[0] === "escolta" && !tipus) poss.shift();        // sense so, «Escolta i toca» no es pot fer
     const t = poss[Math.floor(Math.random() * poss.length)];
     if (t === "escolta") return { t, w, ops: opcions(w, pool, 3, true, "en") };
     if (t === "dibuix") return { t, w, ops: opcions(w, pool, 3, true, "en") };   // distractors amb dibuix propi: cap altra resposta bona (☀️ i "hot")
@@ -1266,8 +1311,8 @@
         <button class="boto continua" data-fa="ang_comprova" ${x.posades.length ? "" : "disabled"}>Comprova</button>`;
     }
     $app.innerHTML = `
-      <div class="llico-cap"><button class="tanca" data-fa="ang_surt" aria-label="Surt de la lliçó">✕</button>
-        <div class="progres${L.ci != null ? " conte" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${L.fetes}"><i style="width:${Math.round(100 * L.fetes / total)}%"></i></div>${botoSo()}</div>
+      ${L.avui ? capAvui(L.fetes / total) : `<div class="llico-cap"><button class="tanca" data-fa="ang_surt" aria-label="Surt de la lliçó">✕</button>
+        <div class="progres${L.ci != null ? " conte" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${L.fetes}"><i style="width:${Math.round(100 * L.fetes / total)}%"></i></div>${botoSo()}</div>`}
       <section class="exercici-ang">${cos}</section>
       <div class="full" id="full" hidden></div>`;
     alcada();
@@ -1369,6 +1414,7 @@
     else { so("no"); full(false, esc(x.f[0]), true); }
   }
   function acabaLlico() {
+    if (L.avui) return fiBloc();
     if (L.ci != null) return acabaConte();
     if (L.repas) { const e = L.errors, n = L.primers.length, b = L.primers.filter(Boolean).length; L = null;
       return acabaJoc("repassa", e === 0 ? 3 : e <= 2 ? 2 : 1, `${b} de ${n} a la primera`); }
@@ -2116,14 +2162,14 @@
   let LG = null, LGd = null;
   function lgCarrega() {
     if (LGd) return LGd;
-    try { LGd = JSON.parse(localStorage.getItem(CLAU_LG) || "null"); } catch (e) { LGd = null; }
+    try { LGd = JSON.parse(localStorage.getItem(clauQui(CLAU_LG)) || "null"); } catch (e) { LGd = null; }
     if (!LGd || typeof LGd !== "object") LGd = {};
     LGd.contes = LGd.contes && typeof LGd.contes === "object" ? LGd.contes : {};
     LGd.toca = LGd.toca && typeof LGd.toca === "object" ? LGd.toca : {};
     LGd.maj = LGd.maj === true;
     return LGd;
   }
-  function lgDesa() { try { localStorage.setItem(CLAU_LG, JSON.stringify(LGd)); } catch (e) { /* mode privat */ } }
+  function lgDesa() { try { localStorage.setItem(clauQui(CLAU_LG), JSON.stringify(LGd)); } catch (e) { /* mode privat */ } }
   const fitxerCa = (t) => { const f = window.VEU_CA && window.VEU_CA[clauVeu(t)]; return f ? "veu_ca/" + f + ".mp3" : null; };
   function parlaCa(text, sel) {
     if (window.__dit) window.__dit.push(text);
@@ -2221,8 +2267,8 @@
         <div class="ops-ang escenes">${x.ops.map((o, i) => `<button class="op-ang escena-op" style="--c:${c.c}" data-fa="lg_op" data-arg="${i}" aria-label="Imatge ${i + 1}">${o.split(" ").filter(Boolean).map((f) => `<span>${f}</span>`).join("")}</button>`).join("")}</div>`;
     }
     $app.innerHTML = `<div class="${lgCarrega().maj ? "maj" : ""}">
-      <div class="llico-cap"><button class="tanca" data-fa="lg_surt" aria-label="Surt">✕</button>
-        <div class="progres conte" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LG.fetes}"><i style="width:${Math.round(100 * LG.fetes / total)}%"></i></div>${botoSo()}</div>
+      ${LG.avui ? capAvui(LG.fetes / total) : `<div class="llico-cap"><button class="tanca" data-fa="lg_surt" aria-label="Surt">✕</button>
+        <div class="progres conte" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${LG.fetes}"><i style="width:${Math.round(100 * LG.fetes / total)}%"></i></div>${botoSo()}</div>`}
       <section class="exercici-ang">${cos}</section>
       <div class="full" id="full" hidden></div></div>`;
     alcada();
@@ -2250,6 +2296,7 @@
     }
   }
   function acabaLg() {
+    if (LG.avui) return fiBloc();
     const est = LG.errors === 0 ? 3 : LG.errors <= 2 ? 2 : 1, d = lgCarrega();
     if (LG.tipus === "conte") practica("Llegir|contes", 1);
     if (LG.tipus === "conte") d.contes[LG.c.id] = Math.max(+d.contes[LG.c.id] || 0, est);
@@ -2721,14 +2768,202 @@
     setTimeout(seguent, vista === "final" ? 1200 : 0);
   }
 
+  // ---------------------------------------------------------------- AVUI (només a l'app, 25 des 2026): uns 5 minuts de tot una mica
+  // Blocs curts, cadascun amb el motor del seu joc: operacions que ha fallat, un tema nou, anglès, preguntes que ha fallat i frases per llegir.
+  // Sense rellotge a la vista ni punts. El que falla torna a sortir un cop al final del bloc. Aquí els nivells no pugen ni baixen.
+  const AVUI_MS = 5 * 60000;
+  let V = null;                                       // {dia, blocs: [{t, que, items, fets, rep}], k, n, be, usat, t0, viu}
+  const nivellDe = (clau) => { const v = apCarrega().nv[clau]; return v ? v.n : A.nivells[0]; };
+  const mateixaQ = (a, b) => a.text === b.text && a.emoji === b.emoji && a.opcions[a.correcta] === b.opcions[b.correcta];
+  const barrejaQ = (q) => { const o = barreja(q.opcions); return Object.assign({}, q, { opcions: o, correcta: o.indexOf(q.opcions[q.correcta]) }); };
+  function apuntaPregunta(q, be) {                    // les del concurs que falla (o que se li acaba el temps) tornen a sortir a «Avui» fins que les encerta
+    if (!APP) return;
+    const d = apCarrega(); d.fq = d.fq.filter((x) => !mateixaQ(x, q));
+    if (!be && q.tema) d.fq.unshift({ text: q.text, emoji: q.emoji, opcions: q.opcions, correcta: q.correcta, tema: q.tema, d: dia(new Date()) });
+    d.fq.length = Math.min(d.fq.length, 20); apDesa();
+  }
+  function blocMates() {
+    const m = mtCarrega(), de = new Map(), nv = apCarrega().nv;
+    const fallades = barreja(["Mates", "Calcul"].flatMap((j) => m[j].slice(0, 6).map((x) => [x.p, j]))).slice(0, 3);
+    // la resta, dels tipus que ja ha practicat (mai multiplicacions a qui encara no n'ha fet cap)
+    const jugats = Object.keys(nv).filter((k) => JOCS.Mates.ops.some(([op]) => k === "Mates|" + op) || A.calcul_tipus.some(([op]) => k === "Calcul|" + op));
+    const claus = barreja(jugats.length ? jugats : ["Mates|Sumes"]).slice(0, 2), lots = claus.map((k) => { const [j, op] = k.split("|"); return EX.lot(j, op, nivellDe(k), []).map((p) => [p, j]); });
+    const noves = [];
+    for (let i = 0; noves.length < 5 - fallades.length && i < 40; i++) { const x = lots[i % lots.length][Math.floor(i / lots.length)]; if (x && !fallades.concat(noves).some((y) => mateixa(y[0], x[0]))) noves.push(x); }
+    const tots = noves.slice(0, 1).concat(fallades, noves.slice(1)); tots.forEach(([p, j]) => de.set(p, j));
+    return { t: "mates", que: "🧮 Mates", items: tots.map((x) => x[0]), de: de };
+  }
+  const nivell0 = () => A.nivells[0];
+  function blocNou() {
+    const d = apCarrega(), temes = A.categories.filter((c) => c.id !== "mates" && c.id !== "angles").flatMap((c) => c.temes.map((t) => t.id)).filter((id) => KP.te(id));
+    let lliures = temes.filter((id) => d.nous.indexOf(id) < 0 && !d.hab[habilitatTema(id)[0]]);
+    if (!lliures.length) { d.nous = []; lliures = temes; }
+    const id = barreja(lliures)[0], nom = habilitatTema(id)[0];
+    return { t: "preguntes", que: "✨ Una cosa nova: " + esc(nom), items: KP.partida(id, nivell0(), 4), nou: id, nom: nom };
+  }
+  function blocPreguntes() {
+    const d = apCarrega(), qs = barreja(d.fq.slice(0, 8)).slice(0, 3).map(barrejaQ);
+    const p = (h) => (h.r.split("1").length - 1) / h.r.length;
+    const fluix = A.categories.flatMap((c) => c.temes.map((t) => t.id)).filter((id) => KP.te(id)).map((id) => [id, d.hab[habilitatTema(id)[0]]]).filter(([, h]) => h && h.r.length >= 3 && p(h) <= .7).sort((a, b) => p(a[1]) - p(b[1]))[0];
+    if (fluix) KP.partida(fluix[0], nivellDe("Concurs"), 4).forEach((q) => { if (qs.length < 4 && !qs.some((x) => mateixaQ(x, q))) qs.push(q); });
+    return qs.length ? { t: "preguntes", que: "🔁 Tornem-hi", items: qs } : null;
+  }
+  function blocAngles() {
+    agCarrega();
+    const d = apCarrega(), err = AG.err || {}, de = (en) => TOTES.find((w) => w.en === en), ex = (w) => exercici(w, UNITATS[w.u].w);
+    const costen = Object.keys(err).sort((a, b) => err[b] - err[a]).slice(0, 6).map(de).filter(Boolean), fallades = barreja(costen).slice(0, 2);
+    const vistes = barreja(d.mots.slice(-20).map(de).filter((w) => w && fallades.indexOf(w) < 0)).slice(0, 3 - fallades.length);
+    // dues paraules noves: les primeres de les lliçons que encara no ha fet
+    const noves = UNITATS.flatMap((u, ui) => llicons(u).flatMap((l, li) => l.tipus === "noves" && !AG.fet[ui + ":" + li] ? l.w : [])).filter((w) => d.mots.indexOf(w.en) < 0 && fallades.indexOf(w) < 0).slice(0, 2);
+    const items = fallades.concat(vistes).map(ex).concat(noves.flatMap((w) => [{ t: "nova", w }, ex(w)]));
+    return items.length ? { t: "angles", que: "🔤 Anglès", items: items, mots: noves.map((w) => w.en) } : null;
+  }
+  function blocLlegir() {
+    const T = window.LLEGEIX_TOCA || [], toca = lgCarrega().toca, n = toca[2] >= 2 ? 3 : toca[1] >= 2 ? 2 : 1;       // amb 2 estrelles d'un nivell, el següent
+    const items = barreja(T.filter((t) => (t.n || 1) === n)).slice(0, 4).map((t) => ({ t: "imatge", frase: t.f, bona: t.b, ops: barreja([t.b].concat(t.d)) }));
+    return items.length ? { t: "llegir", que: "📖 Llegim", items: items, n: n } : null;
+  }
+  function comencaAvui() {
+    const avui = dia(new Date());
+    if (!V || V.dia !== avui) {
+      const resta = [blocAngles(), blocPreguntes(), blocLlegir()].filter(Boolean), g = new Date().getDate() % resta.length;      // cada dia en un altre ordre: si no arriba al final, no es perd sempre el mateix
+      V = { dia: avui, blocs: [blocMates(), blocNou()].concat(resta.slice(g), resta.slice(0, g)), k: 0, n: 0, be: 0, usat: 0 };
+      V.blocs.forEach((b) => { b.fets = 0; b.rep = new Set(); });
+    }
+    V.viu = true; V.t0 = performance.now(); posaNivell(null);
+    if (V.k < V.blocs.length) obreBloc(); else acabaAvui();
+  }
+  function obreBloc() {
+    const b = V.blocs[V.k], cua = b.items.slice(), d = apCarrega();
+    if (b.t === "mates") { M = { joc: "Mates", op: "", avui: b.de, repetides: b.rep, fets: b.fets, cua: cua, actual: null, escrit: "", intents: 0, punts: 0, ratxa: 0, pendents: [], repte: null }; vista = "mates"; seguentMates(); }
+    else if (b.t === "angles") {
+      b.mots.forEach((en) => { if (d.mots.indexOf(en) < 0) d.mots.push(en); }); apDesa();
+      L = { avui: true, cua: cua, fetes: b.fets, errors: 0, primers: [], repetits: b.rep, actual: null, bloquejat: false }; vista = "llico"; seguentAng();
+    } else if (b.t === "llegir") { LG = { avui: true, tipus: "toca", n: b.n, c: { c: { 1: "#12A982", 2: "#2F8FEA", 3: "#7A5AF0" }[b.n] }, cua: cua, fetes: b.fets, errors: 0, primers: [], repetits: b.rep, actual: null, bloquejat: false }; vista = "llegir_joc"; seguentLg(); }
+    else {
+      if (b.nou && d.nous.indexOf(b.nou) < 0) { d.nous.push(b.nou); apDesa(); }
+      V.q = { cua: cua, fetes: b.fets, repetits: b.rep, actual: null, bloquejat: false }; vista = "avui"; seguentQ();
+    }
+    adalt();
+  }
+  function fiBloc() {
+    M = L = LG = null; V.q = null; V.k += 1;
+    if (V.k < V.blocs.length && (V.k < 2 || V.usat + performance.now() - V.t0 < AVUI_MS)) obreBloc(); else acabaAvui();
+  }
+  function surtAvui() {                               // «✕»: es guarda on era, per si hi torna avui mateix
+    const b = V && V.blocs[V.k], x = M && M.avui ? M : L && L.avui ? L : LG && LG.avui ? LG : V && V.q;
+    if (b && x) {
+      b.items = (x.actual && !x.bloquejat ? [x.actual] : []).concat(x.cua); b.fets = x === M ? x.fets : x.fetes;
+      if (!b.items.length) V.k += 1;
+      V.usat += performance.now() - V.t0; V.viu = false; V.q = null;
+    }
+    M = L = LG = null; callaEn(); vista = "inici"; pinta();
+  }
+  function capAvui(f) {
+    const pct = Math.round(100 * (V.k + Math.min(f, 1)) / V.blocs.length);
+    return `<div class="llico-cap"><button class="tanca" data-fa="avui_surt" aria-label="Surt">✕</button>
+      <div class="progres" role="progressbar" aria-label="Avui" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>${botoSo()}</div>
+      <p class="avui-que">${V.blocs[V.k].que}</p>`;
+  }
+  function seguentQ() {
+    const x = V.q; callaEn(); x.actual = x.cua.shift() || null; x.bloquejat = false;
+    if (!x.actual) return fiBloc();
+    const q = x.actual, llarg = q.emoji.replace(/<[^>]+>|\s|️/g, "").length > 4;
+    $app.innerHTML = `${capAvui(x.fetes / (x.fetes + x.cua.length + 1))}
+      <section class="partida">
+        <div class="pregunta">${q.emoji ? `<div class="dibuix${llarg ? " llarg" : ""}">${q.emoji}</div>` : ""}
+          <p class="enunciat">${esc(q.text)}</p>
+          <button class="escolta" data-fa="avui_escolta"><img src="${img("altaveu")}" alt="">Escolta</button></div>
+        <p class="avis" id="avis" role="status"></p>
+        <div class="respostes">${q.opcions.map((o, i) =>
+          `<button class="resposta${motLlarg(o) > 9 ? " mot-llarg" : ""}" style="--c:${RESP[i][1]};--n:${motLlarg(o)}" data-fa="avui_resp" data-arg="${i}"><span class="forma" aria-hidden="true">${RESP[i][0]}</span>${esc(o)}</button>`).join("")}</div>
+      </section>`;
+    adalt();
+  }
+  function respostaQ(i) {
+    const x = V && V.q, q = x && x.actual; if (!q || x.bloquejat) return;
+    x.bloquejat = true; x.fetes += 1; callaEn();
+    const be = i === q.correcta, avis = document.getElementById("avis");
+    if (!x.repetits.has(q)) {
+      practica("Concurs", be ? 1 : 0, habilitatTema(q.tema), true); apuntaPregunta(q, be);
+      if (!be) { const copia = barrejaQ(q); x.repetits.add(copia); x.cua.push(copia); }
+    }
+    document.querySelectorAll(".resposta").forEach((b, k) => { b.disabled = true; b.classList.add(k === q.correcta ? "bona" : k === i ? "malament" : "apagada"); });
+    avis.className = "avis " + (be ? "si" : "no"); avis.textContent = be ? "Molt bé!" : "Gairebé! Era aquesta"; so(be ? "si" : "no"); if (be) confeti(14);
+    setTimeout(() => { if (V && V.viu && V.q === x && x.actual === q) seguentQ(); }, be ? 1300 : PAUSA);
+  }
+  function acabaAvui() {
+    const { n, be, blocs, k } = V, nou = blocs.slice(0, k).find((b) => b.nou), d = apCarrega();
+    V = null; d.avui = dia(new Date()); practica("Avui", 1, [], true);
+    callaEn(); vista = "avui_fi";
+    $app.innerHTML = `
+      <section class="final">
+        <img class="mascota arriba" src="img/mascota.png" alt="">
+        <h1>Fet per avui!</h1>
+        <p class="rec">${be === n ? `${n} respostes, i totes a la primera!` : `${n} respostes, ${be} a la primera.`}${be < n ? " El que no ha sortit, ho hem tornat a provar." : ""}</p>
+        ${nou ? `<p class="rec">Tema nou d'avui: <b>${esc(nou.nom)}</b></p>` : ""}
+        <button class="boto" style="--c:#2F8FEA" data-fa="inici">Inici</button>
+      </section>`;
+    adalt(); so("festa"); confeti(40);
+  }
+  function accioAvui(fa, arg) {
+    if (fa === "avui") comencaAvui();
+    else if (fa === "avui_surt") surtAvui();
+    else if (fa === "avui_resp") respostaQ(+arg);
+    else if (fa === "avui_escolta" && V && V.q && V.q.actual) parlaPregunta(V.q.actual);
+  }
+  function daltApp() {                                // a dalt de la portada: «Avui» i, si hi juga més d'un nen, l'animal de qui juga
+    const q = quiEs(), fet = apCarrega().avui === dia(new Date());
+    return `<div class="dalt-app"><button class="avui" data-fa="avui"><img src="${img(fet ? "estrella" : "rellotge")}" alt=""><span><b>Avui</b>${fet ? "Ja està fet! En vols més?" : "5 minuts de tot una mica"}</span></button>
+      ${q ? `<button class="qui-soc" data-fa="qui_tria" aria-label="Ara juga ${ANIMALS[q.a]}. Canvia qui juga"><img src="${img("an_" + q.a)}" alt=""></button>` : ""}</div>`;
+  }
+
+  // ---------------------------------------------------------------- QUI JUGA (germans, només a l'app)
+  const botoAnimal = (a, fa, arg) => `<button class="animal" data-fa="${fa}" data-arg="${arg}"><img src="${img("an_" + a)}" alt="">${nomAnimal(a)}</button>`;
+  let quiT = -1e9;                                       // quan ha sortit la tria: un 2n toc sense voler no pot triar per l'altre nen
+  function pintaQui(tornar) {
+    vista = "qui"; quiT = tornar ? performance.now() : -1e9; const q = quiCarrega();        // en obrir l'app no hi ha cap toc d'abans
+    $app.innerHTML = `${tornar ? `<nav class="navegacio">${botoInici()}</nav>` : ""}<section class="qui"><h1>Qui juga?</h1>
+      <div class="animals">${q.qui.map((x) => botoAnimal(x.a, "qui_soc", x.k)).join("")}</div></section>`;
+    adalt();
+  }
+  let triat = null;                                   // l'animal de qui ja jugava, mentre no es tria el de l'altre
+  function pintaTriaAnimal() {
+    vista = "qui"; quiT = performance.now(); const q = quiCarrega(), primer = !q.qui.length && !triat, ocupats = q.qui.map((x) => x.a).concat(triat || []);
+    $app.innerHTML = `<nav class="navegacio">${botoEnrere("app_info", "Enrere")}</nav><section class="qui"><h1>${primer ? "Quin animal serà qui ja hi jugava?" : "Quin animal serà qui s'hi afegeix?"}</h1>
+      <p class="ajuda">${primer ? "Es queda tot el que ha fet fins ara. Després triareu el de l'altre nen o nena." : "Començarà de zero, amb els seus nivells i rècords."}</p>
+      <div class="animals">${Object.keys(ANIMALS).filter((a) => ocupats.indexOf(a) < 0).map((a) => botoAnimal(a, "qui_animal", a)).join("")}</div></section>`;
+    adalt();
+  }
+  function recarrega(motiu) {                         // torna a obrir el joc: així no queda a la memòria res de l'altre nen
+    try { sessionStorage.setItem("am_net", motiu); } catch (e) { /* mode privat */ }
+    location.reload();
+  }
+  function accioQui(fa, arg) {
+    const q = quiCarrega();
+    if ((fa === "qui_animal" || fa === "qui_soc") && performance.now() - quiT < 500) return;
+    if (fa === "qui_animal" && (vista !== "qui" || arg === triat || q.qui.some((x) => x.a === arg))) return;
+    if (fa === "qui_tria") pintaQui(true);
+    else if (fa === "qui_soc") { if (arg === q.ara) { vista = "inici"; return pinta(); } q.ara = arg; quiDesa(); recarrega("qui"); }
+    else if (fa === "qui_afegeix") { triat = null; if (q.qui.length < MAX_QUI) pintaTriaAnimal(); }
+    else if (fa === "qui_animal") {
+      if (!q.qui.length && !triat) { triat = arg; return pintaTriaAnimal(); }
+      if (triat) q.qui.push({ k: "", a: triat });
+      triat = null; q.qui.push({ k: "@" + (1 + Math.max(1, ...q.qui.map((x) => +x.k.slice(1) || 1))), a: arg });
+      quiDesa(); pintaQui(true);
+    }
+  }
+
   // ---------------------------------------------------------------- segon pla i APP
-  let amagatDes = 0;
+  let amagatDes = 0, amagatA = 0;
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { amagatDes = performance.now(); callaEn(); return; }
+    if (document.hidden) { amagatDes = performance.now(); amagatA = Date.now(); callaEn(); return; }
     const ara = performance.now(), des = amagatDes || ara; amagatDes = 0;
     const pausa = (t0) => t0 + ara - Math.max(des, t0);          // si ha començat ja amagat, només compta des de llavors
     if (P && !P.respost) P.t0 = pausa(P.t0);
     if (M && M.repte) M.repte.t0 = pausa(M.repte.t0);
+    if (V && V.viu) V.t0 = pausa(V.t0);
+    if (vista === "inici" && quiEs() && Date.now() - amagatA > 20 * 60000) pintaQui();        // potser ara l'agafa un altre
     if (J && J.t0) J.t0 = pausa(J.t0);
     if (ac && ac.state !== "running") ac.resume().catch(() => {});
   });
@@ -2744,17 +2979,18 @@
   const QUE_FA = { "Mates|Sumes": ["Sumes"], "Mates|Restes": ["Restes"], "Mates|Multiplicació": ["Multiplicacions"], "Mates|Repassa": ["Repàs de mates"], Calcul: ["Càlcul mental"], Repte: ["Repte"], Recta: ["Recta numèrica"],
     Concurs: ["Concurs", "pregunta", "preguntes", "bé"], Golut: ["Monstre golut", "número", "números"], Robot: ["Robot programador", "camí", "camins"], Sudoku: ["Sudoku", "sudoku", "sudokus", "sense errors"],
     Memory: ["Memory", "partida", "partides", ""], Penjat: ["Penjat", "paraula", "paraules", ""], Sopa: ["Sopa de lletres", "sopa", "sopes", ""], Lectura: ["Lectura", "cursa", "curses", ""], Lletres: ["Lletres i números", "traçat", "traçats", ""],
-    Colors: ["Coloreja", "dibuix", "dibuixos", ""], Angles: ["Anglès", "resposta", "respostes"], "Angles|jocs": ["Jocs d'anglès", "partida", "partides", ""], Llegir: ["Contes: preguntes", "pregunta", "preguntes"], "Llegir|frases": ["Llegeix i toca", "frase", "frases"], "Llegir|contes": ["Contes llegits", "conte", "contes", ""] };
+    Avui: ["Avui", "vegada", "vegades", ""], Colors: ["Coloreja", "dibuix", "dibuixos", ""], Angles: ["Anglès", "resposta", "respostes"], "Angles|jocs": ["Jocs d'anglès", "partida", "partides", ""], Llegir: ["Contes: preguntes", "pregunta", "preguntes"], "Llegir|frases": ["Llegeix i toca", "frase", "frases"], "Llegir|contes": ["Contes llegits", "conte", "contes", ""] };
   function comVa() {
-    const d = apCarrega(), dies = [], tot = {}, niv = {};
+    const d = apCarrega(), dies = [], tot = {}, niv = {}, qui = quiEs();
+    const titol = qui ? `<h2 class="de-qui"><img src="${img("an_" + qui.a)}" alt="">Com va ${esc(ANIMALS[qui.a])}</h2>` : "<h2>Com va</h2>";
     for (let k = 6; k >= 0; k--) { const t = new Date(); t.setDate(t.getDate() - k); dies.push([["dg", "dl", "dt", "dc", "dj", "dv", "ds"][t.getDay()], d.dies[dia(t)]]); }
     dies.forEach(([, jocs]) => Object.entries(jocs || {}).forEach(([k, [be, n]]) => { const g = QUE_FA[k] ? k : k.split("|")[0]; if (!QUE_FA[g]) return; const x = tot[g] || (tot[g] = [0, 0]); x[0] += be; x[1] += n; if (d.nv[k]) niv[g] = (niv[g] || new Set()).add(d.nv[k].n); }));
     const files = Object.entries(tot).sort((a, b) => b[1][1] - a[1][1]), jugats = dies.filter((x) => x[1]).length;
-    if (!files.length && !Object.keys(d.hab).length) return `<h2>Com va</h2><p>Encara no hi ha res. Quan hagi jugat una estona, aquí veureu què ha practicat, què li surt bé i què li costa.</p>`;
+    if (!files.length && !Object.keys(d.hab).length) return `${titol}<p>Encara no hi ha res. Quan hagi jugat una estona, aquí veureu què ha practicat, què li surt bé i què li costa.</p>`;
     const hab = Object.entries(d.hab).map(([nom, { r }]) => { const be = r.split("1").length - 1; return { nom, be, n: r.length, p: be / r.length }; });
     const be = hab.filter((h) => h.n >= 8 && h.p >= .85).sort((a, b) => b.p - a.p || b.n - a.n).slice(0, 8), costa = hab.filter((h) => h.n >= 5 && h.p <= .6).sort((a, b) => a.p - b.p || b.n - a.n).slice(0, 5);
     const ops = mtCarrega().Mates.slice(0, 6).map((x) => esc(x.p[0]).replace(/ x /g, " × ").replace(/ - /g, " − ")), err = agCarrega().err || {}, mots = Object.keys(err).sort((a, b) => err[b] - err[a]).slice(0, 6);
-    return `<h2>Com va</h2>
+    return `${titol}
       <div class="dies" role="img" aria-label="Ha jugat ${jugats} ${jugats === 1 ? "dia" : "dies"} dels últims 7">${dies.map(([l, j]) => `<span class="${j ? "si" : ""}"><i></i>${l}</span>`).join("")}</div>
       ${files.length ? `<h3>Què ha practicat els últims 7 dies</h3><ul class="practicat">${files.map(([k, [b, n]]) => { const [nom, un = "exercici", uns = "exercicis", com = "a la primera"] = QUE_FA[k], ns = A.nivells.filter((x) => niv[k] && niv[k].has(x));
         return `<li><b>${nom}</b><span>${n} ${n === 1 ? un : uns}${com ? `, ${b} ${com}` : ""}${ns.length ? ` · ${ns.length > 1 ? "nivells" : "nivell"} ${ns.join(", ").replace(/, ([^,]*)$/, " i $1")}` : ""}</span></li>`; }).join("")}</ul>` : "<p>Els últims 7 dies no ha jugat.</p>"}
@@ -2764,46 +3000,60 @@
       ${mots.length ? `<h3>Paraules en anglès per repassar</h3><p><b>${mots.map(esc).join(", ")}</b></p>` : ""}`;
   }
   function pintaInfo(pas) {
-    vista = "app_info";
-    const esborra = pas && pas.a
-      ? `<p>Per esborrar-ho tot, una persona adulta ha d'escriure quant fan <b>${pas.a} × ${pas.b}</b>.</p>
+    vista = "app_info"; triat = null;
+    const q = quiCarrega(), qui = quiEs(), treu = pas && pas.treu !== undefined ? q.qui.find((x) => x.k === pas.treu) : null;
+    const porta = (que, boto) => `<p>${que}, una persona adulta ha d'escriure quant fan <b>${pas.a} × ${pas.b}</b>.</p>
          <div class="fila-esborra"><input id="porta-adults" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Quant fan ${pas.a} per ${pas.b}?">
-         <button class="boto" style="--c:#D93A30" data-fa="app_esborra_si">Esborra-ho tot</button></div>
-         <button class="boto secundari" data-fa="app_info">No, deixa-ho com està</button>${pas.mal ? "<p role='alert'><b>El resultat no és aquest. No s'ha esborrat res.</b></p>" : ""}`
-      : `${pas && pas.fet ? "<p role='status'><b>Fet: el joc torna a començar de zero.</b></p>" : ""}<button class="boto secundari" data-fa="app_esborra">Esborra el progrés</button>`;
+         <button class="boto" style="--c:#D93A30" data-fa="app_esborra_si">${boto}</button></div>
+         <button class="boto secundari" data-fa="app_info">No, deixa-ho com està</button>${pas.mal ? "<p role='alert'><b>El resultat no és aquest. No s'ha esborrat res.</b></p>" : ""}`;
+    const esborra = pas && pas.a && !treu ? porta(qui ? `Per esborrar el progrés ${deAnimal(qui.a)}` : "Per esborrar-ho tot", qui ? "Esborra'l" : "Esborra-ho tot")
+      : `${pas && pas.fet === "1" ? `<p role='status'><b>Fet: ${qui ? ANIMALS[qui.a] + " torna" : "el joc torna"} a començar de zero.</b></p>` : ""}<button class="boto secundari" data-fa="app_esborra">Esborra el progrés${qui ? " " + deAnimal(qui.a) : ""}</button>`;
+    const germans = `<h2>Germans al mateix aparell</h2>
+        <p>Si hi juga més d'un nen o nena, cadascú tria un animal i té els seus nivells, els seus rècords i el seu «Com va». No cal cap nom.</p>
+        ${pas && pas.fet === "treu" ? "<p role='status'><b>Fet: ja no hi és.</b></p>" : ""}${qui ? `<ul class="germans">${q.qui.map((x) => `<li><img src="${img("an_" + x.a)}" alt=""><b>${nomAnimal(x.a)}</b>${x === qui ? "<span>juga ara</span>" : ""}<button data-fa="app_treu" data-arg="${x.k}" aria-label="Treu ${ANIMALS[x.a]}">Treu</button></li>`).join("")}</ul>` : ""}
+        ${treu ? porta(`Es perdrà tot el que ha fet ${ANIMALS[treu.a]}. Per continuar`, "Treu " + ANIMALS[treu.a]) : `<div class="fila-esborra">${qui ? `<button class="boto secundari" data-fa="qui_tria">Canvia qui juga</button>` : ""}${q.qui.length < MAX_QUI ? `<button class="boto secundari" data-fa="qui_afegeix">Afegeix un nen o una nena</button>` : ""}</div>`}`;
     $app.innerHTML = `<nav class="navegacio">${botoInici()}${botoSo()}</nav>
       <article class="info"><h1>Per a les famílies</h1>${comVa()}
         <h2>Nivell dels jocs</h2>
         <p>Cada joc que té Fàcil, Normal i Difícil guarda el seu nivell. Puja quan ho fa bé unes quantes vegades seguides i baixa si s'hi encalla. També es pot canviar a mà dins de cada joc.</p>
         <button class="interruptor" role="switch" aria-checked="${apCarrega().auto}" data-fa="app_auto"><i></i>El nivell s'ajusta sol</button>
+        ${germans}
         <h2>Privacitat</h2>
         <p>El joc no demana cap nom, correu ni compte. No hi ha anuncis, ni compres, ni enllaços a fora, i funciona sense internet.</p>
         <p>El nivell, els rècords, el que ha practicat i el que ja ha après es guarden només en aquest mòbil o tauleta. El joc no els envia enlloc. Si esborreu l'app, també s'esborren, tret que l'aparell en faci una còpia de seguretat, com la de l'iCloud.</p>
         <h2>Tornar a començar</h2>
-        <p>Esborra els rècords, els nivells, el que ha practicat, les estrelles, els adhesius i les lliçons fetes en aquest aparell.</p>${esborra}
+        <p>${qui ? `Esborra el que ha fet ${ANIMALS[qui.a]}: ` : "Esborra "}els rècords, els nivells, el que ha practicat, les estrelles, els adhesius i les lliçons fetes${qui ? ". Els altres es queden com estan." : " en aquest aparell."}</p>${esborra}
         <h2>Crèdits</h2>
         <dl>${CREDITS.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
       </article>`;
     if (pas && pas.a) { const i = document.getElementById("porta-adults"); i.scrollIntoView({ block: "center" }); i.focus({ preventScroll: true }); } else adalt();
   }
   let portaAdults = null;
-  function accioApp(fa) {
-    const nova = () => (portaAdults = { a: 12 + Math.floor(Math.random() * 7), b: 6 + Math.floor(Math.random() * 4) });
+  function accioApp(fa, arg) {
+    const nova = (treu) => (portaAdults = { a: 12 + Math.floor(Math.random() * 7), b: 6 + Math.floor(Math.random() * 4), treu: treu });
     if (fa === "app_info") pintaInfo();
     else if (fa === "app_so") canviaSo();
     else if (fa === "app_auto") { const d = apCarrega(); d.auto = !d.auto; Object.values(d.nv).forEach((v) => { v.r = []; }); apDesa(); const b = document.querySelector(".interruptor"); if (b) b.setAttribute("aria-checked", d.auto); }
     else if (fa === "app_esborra") pintaInfo(nova());
-    else if (fa === "app_esborra_si" && portaAdults) {
-      if (+document.getElementById("porta-adults").value !== portaAdults.a * portaAdults.b) return pintaInfo(Object.assign(nova(), { mal: true }));
-      try { Object.keys(localStorage).filter((k) => /^am_/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* mode privat */ }
-      try { sessionStorage.setItem("am_net", "1"); } catch (e) { /* mode privat */ }
-      location.reload();                              // també buida el que els jocs tenen a la memòria
+    else if (fa === "app_treu") pintaInfo(nova(arg));
+    else if (fa === "app_esborra_si" && portaAdults && document.getElementById("porta-adults")) {
+      if (+document.getElementById("porta-adults").value !== portaAdults.a * portaAdults.b) return pintaInfo(Object.assign(nova(portaAdults.treu), { mal: true }));
+      const q = quiCarrega(), treu = portaAdults.treu, esborra = (k) => { try { SEUES.forEach((c) => localStorage.removeItem(c + k)); } catch (e) { /* mode privat */ } };
+      if (treu !== undefined) {
+        esborra(treu); q.qui = q.qui.filter((x) => x.k !== treu);
+        if (q.ara !== treu) { quiDesa(); return pintaInfo({ fet: "treu" }); }
+        q.ara = q.qui[0].k; quiDesa(); return recarrega("treu");
+      }
+      if (quiEs()) esborra(q.ara);
+      else try { Object.keys(localStorage).filter((k) => /^am_/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* mode privat */ }
+      recarrega("1");                                 // també buida el que els jocs tenen a la memòria
     }
   }
 
   // Botó o gest «enrere» d'Android: fa el mateix que el botó d'enrere que es veu a la pantalla. Retorna false si ja som a la portada.
   function enrere() {
     if (vista === "inici") return false;
+    if (vista === "qui" && !$app.querySelector(".navegacio")) return false;           // «Qui juga?» en obrir l'app: no hi ha res enrere
     if (!$capa.hidden) return true;
     // per ordre de preferència i d'un en un: querySelector amb una llista torna el primer de la PÀGINA, i «Inici» hi surt abans que «‹ Dibuixos»
     const fletxa = [...$app.querySelectorAll("button.nav")].find((x) => x.textContent.trim()[0] === "‹");
@@ -2820,8 +3070,9 @@
   }
 
   if (SOL) {
-    A = argsSol(); if (AUDIO) AUDIO.muted = mut(); pinta();
+    A = argsSol(); if (AUDIO) AUDIO.muted = mut();
     let net = null; try { net = sessionStorage.getItem("am_net"); sessionStorage.removeItem("am_net"); } catch (e) { /* mode privat */ }
-    if (APP && net) pintaInfo({ fet: true });
+    pinta();
+    if (APP && net === "1" || net === "treu") pintaInfo({ fet: net }); else if (!net && quiEs()) pintaQui();
   }
 })();

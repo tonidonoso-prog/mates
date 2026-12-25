@@ -29,7 +29,7 @@ class Pagina:
         adb("forward", "tcp:9222", f"localabstract:webview_devtools_remote_{pid}")
         url = next(t for t in json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")) if t["type"] == "page")["webSocketDebuggerUrl"]
         self.ws = websocket.create_connection(url, timeout=90, suppress_origin=True); self.n = 0
-        assert self.fins("document.querySelector('.gominola')"), "la portada no surt"
+        assert self.fins("document.querySelector('.gominola, .animal')"), "la portada no surt"
 
     def js(self, codi):
         self.n += 1; self.ws.send(json.dumps({"id": self.n, "method": "Runtime.evaluate", "params": {"expression": codi, "awaitPromise": True, "returnByValue": True, "userGesture": True}}))
@@ -75,4 +75,11 @@ davant = [x for x in adb("shell", "dumpsys", "activity", "activities").decode().
 adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity"); time.sleep(6)
 pg = Pagina(); assert pg.js("JSON.parse(localStorage.am_app || '{}').nv.Concurs.n") == "Normal", "no recorda el nivell"
 pg.toca("[data-fa='app_info']", "document.querySelector('.info')"); captura("families")
+# germans: el segon comença de zero, i en tornar a obrir l'app pregunta qui juga
+pg.toca("[data-fa='qui_afegeix']", "document.querySelectorAll('.animal').length === 12"); pg.toca("[data-arg='guineu']", "document.querySelectorAll('.animal').length === 11"); pg.toca("[data-arg='gos']", "document.querySelectorAll('.animal').length === 2")
+pg.toca("[data-arg='@2']", "document.querySelector('.qui-soc img[src*=an_gos]')"); assert not pg.js("localStorage['am_app@2']"); captura("germans")
+pg.toca("[data-fa='avui']", "document.querySelector('.avui-que')"); captura("avui")
+adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity"); time.sleep(6)
+pg = Pagina(); assert pg.js("document.querySelectorAll('.animal').length") == 2, "no pregunta qui juga"; captura("qui")
+pg.toca("[data-arg='']", "document.querySelector('.qui-soc img[src*=an_guineu]')"); assert pg.js("JSON.parse(localStorage.am_app).nv.Concurs.n") == "Normal"
 print("APP ANDROID OK")

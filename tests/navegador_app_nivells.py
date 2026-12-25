@@ -39,6 +39,7 @@ def prova(p, motor):
     pausa = lambda ms=70: pg.wait_for_timeout(ms)
     nivell = lambda: pg.locator(".nivells [aria-pressed='true']").inner_text()
     am = lambda: json.loads(pg.evaluate("() => localStorage.am_app || '{}'"))
+    mut = lambda: json.loads(pg.evaluate("() => localStorage.am_qui || '{}'")).get("mut")
     globus = lambda: pg.evaluate("() => (document.getElementById('globus') || {}).textContent || ''")
 
     def obre(joc):
@@ -120,8 +121,8 @@ def prova(p, motor):
     assert pg.evaluate(muts) is False; toca("app_so"); pausa(); assert pg.evaluate(muts) is True and pg.locator(".so").get_attribute("aria-label") == "Posa el so"
     a = pg.evaluate("() => window.__notes"); obre("Lletres"); toca("jn_ll_veu"); pausa(); assert pg.evaluate("() => window.__notes") == a, "sona un efecte amb el so tret"
     assert "El so està tret" in globus() and pg.locator("#globus.hi").count() == 1
-    pg.reload(); pg.locator(".gominola").first.wait_for(); assert pg.evaluate(muts) is True and am()["mut"] is True, "el so tret s'ha de recordar"
-    obre("Lletres"); toca("jn_ll_veu"); pausa(30); pg.evaluate("() => document.querySelector('#globus button').click()"); pausa(); assert pg.evaluate(muts) is False and am()["mut"] is False and pg.locator("#globus.hi").count() == 0
+    pg.reload(); pg.locator(".gominola").first.wait_for(); assert pg.evaluate(muts) is True and mut() is True, "el so tret s'ha de recordar"
+    obre("Lletres"); toca("jn_ll_veu"); pausa(30); pg.evaluate("() => document.querySelector('#globus button').click()"); pausa(); assert pg.evaluate(muts) is False and mut() is False and pg.locator("#globus.hi").count() == 0
     assert pg.evaluate("() => window.__notes") > 0 and not errs, errs; print(motor, "com va i so: bé"); nav.close()
 
 
