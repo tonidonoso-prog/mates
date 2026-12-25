@@ -50,6 +50,11 @@ cd mobil && npm ci && npx cap sync          # després, Xcode (mobil/ios) o Andr
 python3 eines/icones_app.py                 # torna a dibuixar la icona i la pantalla d'arrencada
 ```
 
+Només a l'app (`APP` a `joc.js`; la web no canvia):
+- **Nivell per joc i per operació**, que s'ajusta sol: `REGLA` diu quantes de bones seguides fan pujar i quantes de dolentes fan baixar. Es pot treure a «Per a les famílies».
+- **Com va**: últims 7 dies, què li surt bé (8 respostes o més, 85 % bé) i què li costa (5 o més, 60 % o menys). Es guarda a l'aparell (`am_app`), sense noms.
+- **Botó del so**, que treu les veus i els efectes.
+
 Els textos i les imatges per a les botigues són a `mobil/botigues/`.
 
 ## 🔒 Privacitat

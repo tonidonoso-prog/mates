@@ -14,7 +14,9 @@ Setze jocs per practicar a casa el que es fa a l'escola, pensats per a nens i ne
 - Lògica: sudoku amb dibuixos, un robot per programar i memory.
 - Preguntes de natura, ciència, història i cultura contra el rellotge.
 
-La majoria de jocs tenen tres nivells: Fàcil, Normal i Difícil. Les preguntes i els contes es poden escoltar.
+La majoria de jocs tenen tres nivells, Fàcil, Normal i Difícil, que s'ajusten sols: el nivell puja quan ho fa bé unes quantes vegades seguides i baixa si s'hi encalla.
+
+A la pantalla «Per a les famílies» hi ha què ha practicat els últims 7 dies, i què li surt bé i què li costa les últimes 4 setmanes. Les preguntes i els contes es poden escoltar.
 
 Funciona sense internet. No hi ha anuncis, ni compres, ni comptes, i no recull cap dada.
 

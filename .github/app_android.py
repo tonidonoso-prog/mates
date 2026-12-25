@@ -73,6 +73,6 @@ adb("shell", "input", "keyevent", "4"); assert pg.fins("document.querySelector('
 adb("shell", "input", "keyevent", "4"); time.sleep(3)
 davant = [x for x in adb("shell", "dumpsys", "activity", "activities").decode().splitlines() if "ResumedActivity" in x]; assert davant and not any(APP in x for x in davant), ("enrere a la portada no surt de l'app", davant)
 adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity"); time.sleep(6)
-pg = Pagina(); assert "Normal" in pg.js("localStorage.am_progres || ''"), "no recorda el nivell"
+pg = Pagina(); assert pg.js("JSON.parse(localStorage.am_app || '{}').nv.Concurs.n") == "Normal", "no recorda el nivell"
 pg.toca("[data-fa='app_info']", "document.querySelector('.info')"); captura("families")
 print("APP ANDROID OK")

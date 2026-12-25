@@ -768,6 +768,43 @@ button.rb-ordre::after { content: ""; position: absolute; inset: -4px; }      /*
 .fila-esborra { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .fila-esborra input { width: 6.5rem; font: inherit; font-size: 1.4rem; text-align: center; color: var(--tinta); border: 3px solid var(--tinta-suau); border-radius: 16px; padding: 8px; }
 
+.info h3 { font-family: var(--titol); font-weight: 400; font-size: 1.12rem; margin: 20px 0 8px; }
+.info ul { list-style: none; margin: 0; padding: 0; }
+.dies { display: flex; justify-content: space-between; max-width: 21rem; margin: 6px 0 4px; }
+.dies span { display: grid; justify-items: center; gap: 4px; font-weight: 700; font-size: .95rem; color: var(--tinta-suau); }
+.dies i { width: 32px; height: 32px; border-radius: 50%; background: #EEE8FA; box-shadow: inset 0 3px 0 rgba(59, 42, 92, .08); }
+.dies .si { color: var(--tinta); } .dies .si i { background: var(--menta); box-shadow: inset 0 -4px 0 rgba(10, 70, 50, .25); }
+.practicat li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 8px 0; border-bottom: 2px solid #EEE8FA; }
+.practicat li:last-child { border-bottom: 0; } .practicat span { color: var(--tinta-suau); }
+@media (max-width: 520px) { .practicat li { display: grid; } }
+.habs { display: flex; flex-wrap: wrap; gap: 8px; }
+.habs li { border-radius: 14px; padding: 6px 12px; font-weight: 700; background: #DDF7EE; } .habs.no li { background: #FFEBCB; } .habs small { font-weight: 400; font-size: .92em; }
+.interruptor { padding: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 700; color: var(--tinta); }
+.interruptor i { flex: none; width: 58px; height: 34px; border-radius: 999px; background: #A79BC2; position: relative; transition: background 150ms; }
+.interruptor i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--blanc); transition: transform 150ms; }
+.interruptor[aria-checked="true"] i { background: #12A982; } .interruptor[aria-checked="true"] i::after { transform: translateX(24px); }
+
+/* ---------- app: so i avís de dalt ---------- */
+.nav.so { flex: none; width: 50px; padding: 0; justify-content: center; }
+.nav.so span { font-size: 1.35rem; margin: -3px 0 0; }
+.llico-cap .nav.so { width: 44px; height: 44px; }
+.navegacio .nav.inici:has(+ .nav.so:last-child) { margin-right: auto; }
+.peu-app { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 26px 0 30px; } .peu-app .boto-familia { margin: 0; min-height: 50px; }
+#globus { position: fixed; z-index: 12; top: calc(env(safe-area-inset-top) + 10px); left: 50%; width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 12px; box-sizing: border-box;
+  background: var(--tinta); color: var(--blanc); font-family: var(--titol); font-size: 1.15rem; padding: 12px 20px; border-radius: 22px; box-shadow: var(--ombra);
+  transform: translate(-50%, -160%); visibility: hidden; transition: transform 220ms ease-out, visibility 0s 220ms; pointer-events: none; }
+#globus.hi { transform: translate(-50%, 0); visibility: visible; transition: transform 220ms ease-out; }
+#globus.hi .boto { pointer-events: auto; }          /* l'avís no pot tapar cap toc, només el seu botó */
+.marcador .lloc { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .marcador .nav.so { width: 44px; height: 44px; }
+#globus .boto { font-size: 1.05rem; padding: 8px 14px 11px; margin: 0; white-space: nowrap; --c: #12A982; }
+@media (max-width: 460px) {
+  .app .joc-compacte { gap: 6px; } .app .joc-compacte .nav { height: 46px; } .app .joc-compacte .nav.so { width: 44px; }
+  .app .joc-compacte .nav.inici { font-size: 0; padding: 0 5px; gap: 0; } .app .joc-compacte .nivells { gap: 4px; } .app .joc-compacte .nivells button { padding: 0 11px; font-size: 1rem; }
+}
+@media (max-width: 380px) { .app .joc-compacte .nivells button { padding: 0 8px; font-size: .95rem; } }
+@media (max-width: 350px) { .app .marcador { font-size: 1rem; } .app .marcador .lloc { gap: 5px; } .app .marcador .punts { padding: 6px 9px; white-space: nowrap; } .app .joc-compacte .nivells { gap: 2px; padding: 4px; } .app .joc-compacte .nivells button { padding: 0 6px; font-size: .86rem; min-width: 44px; } }
+@media (prefers-reduced-motion: reduce) { #globus, .interruptor i, .interruptor i::after { transition: none; } }
+
 /* app en una tauleta: tot més gran, que si no mitja pantalla queda buida (de costat només la portada: el teclat no hi cabria) */
 @media (min-width: 700px) and (min-height: 940px) {
   .app .graella { gap: 78px 22px; padding-top: 62px; }

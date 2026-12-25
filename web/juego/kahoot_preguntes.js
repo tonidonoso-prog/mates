@@ -241,7 +241,7 @@
   const te = (tema) => { const b = deBarreja(tema); return b ? b.length > 0 && b.every(teUn) : teUn(tema); };
   function pregunta(tema, nivell) {
     const b = deBarreja(tema); if (b) return pregunta(un(b), nivell);
-    for (let i = 0; i < 20; i++) { const p = propi(TEMES, tema) ? TEMES[tema](nivell) : deLlista(arrel.KD[tema], nivell); if (p) return p; }
+    for (let i = 0; i < 20; i++) { const p = propi(TEMES, tema) ? TEMES[tema](nivell) : deLlista(arrel.KD[tema], nivell); if (p) { p.tema = tema; return p; } }
     return null;
   }
 

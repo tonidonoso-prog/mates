@@ -42,7 +42,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(URL); time.sleep(8)
         f = pg.frame_locator("iframe[title='app.aventura']")
-        assert f.locator("button.nou[data-arg='Recta']").count() == 1
+        assert f.locator("button[data-fa='bloc'][data-arg='Recta']").count() == 1          # l'etiqueta «nou» caduca (nou_fins)
         obre_bloc(f, "Recta").click(); f.locator(".recta-svg").wait_for(timeout=10000); time.sleep(0.6)
         a, op, b_, salts, pts = llegeix(f)
         print(tag, "suma:", a, op, b_, "salts", salts, "parades", pts)
